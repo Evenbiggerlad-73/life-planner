@@ -7,7 +7,6 @@
 
 {% block content %}
 <h1>Planner</h1>
-{% if error %}<p class="errors" role="alert">{{ error }}</p>{% endif %}
 <p class="hint">
   Study hours: weekdays {{ hours.weekday_start ~ " to " ~ hours.weekday_end if hours.weekday_start else "none" }},
   weekends {{ hours.weekend_start ~ " to " ~ hours.weekend_end if hours.weekend_start else "none" }}.
@@ -53,7 +52,7 @@
     <li>
       <div class="what"><strong>{{ item.name }}</strong><small>Due {{ item.due|long_date }}</small></div>
       <span></span>
-      <form method="post" action="{{ url_for('today.use_assignment') }}#new-task">
+      <form method="post" action="{{ url_for('today.use_assignment') }}">
         <input type="hidden" name="name" value="{{ item.name }}">
         <input type="hidden" name="due" value="{{ item.due }}">
         <button class="link" aria-label="Set up {{ item.name }} as a task">Set up</button>
@@ -63,20 +62,8 @@
   </ul>
   {% endif %}
 
-  <form class="add" id="new-task" method="post" action="{{ url_for('today.add_task') }}">
-    <label>Task <input name="name" value="{{ task_form.name }}" maxlength="100" autocomplete="off" required></label>
-    <label>Type
-      <select name="kind">
-        {% for kind in kinds %}<option{% if kind == task_form.kind %} selected{% endif %}>{{ kind }}</option>{% endfor %}
-      </select>
-    </label>
-    <label>Due <input type="date" name="due" value="{{ task_form.due }}" required></label>
-    <label>Hours needed <input name="estimate" value="{{ task_form.estimate }}" inputmode="decimal" placeholder="1.5" autocomplete="off"></label>
-    <button>Add task</button>
-  </form>
-  {% if typical %}
-  <p class="hint">Your usual times: {% for kind, minutes in typical.items() %}{{ kind }} {{ minutes|duration }}{{ ", " if not loop.last }}{% endfor %}. Leave the hours blank to use them.</p>
-  {% endif %}
+
+  <p class="actions"><a href="{{ url_for('adding.add', open='task') }}">Add a task</a></p>
 </section>
 
 <section class="lineup">
@@ -95,13 +82,8 @@
   <p class="empty">None added. Google Calendar events show on Home. Events during your study hours move your start-by dates earlier.</p>
   {% endif %}
 
-  <form class="add" method="post" action="{{ url_for('today.add_event') }}">
-    <label>Event <input name="name" value="{{ event_form.name }}" maxlength="100" autocomplete="off" required></label>
-    <label>Date <input type="date" name="day" value="{{ event_form.day }}" required></label>
-    <label>Starts <input type="time" name="start" value="{{ event_form.start }}"></label>
-    <label>Ends <input type="time" name="finish" value="{{ event_form.finish }}"></label>
-    <button>Add event</button>
-  </form>
+
+  <p class="actions"><a href="{{ url_for('adding.add', open='event') }}">Add an event</a></p>
 </section>
 
 {% if finished %}

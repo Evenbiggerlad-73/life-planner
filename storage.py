@@ -38,6 +38,13 @@ CREATE TABLE IF NOT EXISTS savings_entries (
     amount INTEGER NOT NULL,   -- negative when money is taken out
     note TEXT NOT NULL DEFAULT ''
 );
+CREATE TABLE IF NOT EXISTS deposits (
+    id INTEGER PRIMARY KEY,    -- one amount split across several goals
+    day TEXT NOT NULL,
+    amount INTEGER NOT NULL,
+    unassigned INTEGER NOT NULL,
+    note TEXT NOT NULL DEFAULT ''
+);
 CREATE TABLE IF NOT EXISTS tasks (
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL,
@@ -83,6 +90,21 @@ CREATE TABLE IF NOT EXISTS settings (
 """
 
 
+# Columns added after the first version: (table, column, what it holds).
+# They're added to files made earlier, which keeps everything already saved.
+NEW_COLUMNS = (
+    ("savings_goals", "share", "TEXT NOT NULL DEFAULT '0'"),  # percent of new money
+    ("savings_entries", "deposit_id", "INTEGER"),  # empty unless part of a split
+)
+
+
+def add_new_columns(db):
+    for table, column, kind in NEW_COLUMNS:
+        existing = {row["name"] for row in db.execute(f"PRAGMA table_info({table})")}
+        if column not in existing:
+            db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
+
+
 class Storage:
     def __init__(self, path):
         self.path = Path(path)
@@ -95,6 +117,7 @@ class Storage:
         db.row_factory = sqlite3.Row
         try:
             db.executescript(TABLES)
+            add_new_columns(db)
             with db:
                 yield db
         finally:
@@ -160,12 +183,19 @@ class Storage:
     def goal(self, id):
         return self._one("SELECT * FROM savings_goals WHERE id = ?", id)
 
-    def add_goal(self, name, target, starting, target_date, started):
+    def add_goal(self, name, target, starting, target_date, started, share="0"):
         self._change(
-            "INSERT INTO savings_goals (name, target, starting, target_date, started)"
-            " VALUES (?, ?, ?, ?, ?)",
-            name, target, starting, target_date, started,
+            "INSERT INTO savings_goals (name, target, starting, target_date, started, share)"
+            " VALUES (?, ?, ?, ?, ?, ?)",
+            name, target, starting, target_date, started, share,
         )
+
+    def save_shares(self, shares):
+        with self.connect() as db:
+            db.executemany(
+                "UPDATE savings_goals SET share = ? WHERE id = ?",
+                [(share, id) for id, share in shares.items()],
+            )
 
     def update_goal(self, id, name, target, starting, target_date):
         self._change(
@@ -190,8 +220,39 @@ class Storage:
             goal_id, day, amount, note,
         )
 
+    def add_deposit(self, day, amount, unassigned, note, parts):
+        """Save one amount and its split. parts is {goal id: cents}."""
+        with self.connect() as db:  # all of it is saved, or none of it
+            id = db.execute(
+                "INSERT INTO deposits (day, amount, unassigned, note) VALUES (?, ?, ?, ?)",
+                (day, amount, unassigned, note),
+            ).lastrowid
+            db.executemany(
+                "INSERT INTO savings_entries (goal_id, day, amount, note, deposit_id)"
+                " VALUES (?, ?, ?, ?, ?)",
+                [(goal_id, day, cents, note, id) for goal_id, cents in parts.items()],
+            )
+
+    def deposits(self):
+        found = self._all("SELECT * FROM deposits ORDER BY id DESC LIMIT 10")
+        for deposit in found:
+            deposit["parts"] = self._all(
+                "SELECT g.name, e.amount FROM savings_entries e"
+                " JOIN savings_goals g ON g.id = e.goal_id WHERE e.deposit_id = ? ORDER BY e.id",
+                deposit["id"],
+            )
+        return found
+
+    def delete_deposit(self, id):
+        with self.connect() as db:
+            db.execute("DELETE FROM savings_entries WHERE deposit_id = ?", (id,))
+            db.execute("DELETE FROM deposits WHERE id = ?", (id,))
+
     def delete_entry(self, goal_id, id):
-        self._change("DELETE FROM savings_entries WHERE goal_id = ? AND id = ?", goal_id, id)
+        self._change(
+            "DELETE FROM savings_entries WHERE goal_id = ? AND id = ? AND deposit_id IS NULL",
+            goal_id, id,
+        )
 
     # Tasks
     def tasks(self):
@@ -256,12 +317,18 @@ class Storage:
     def term_course(self, id):
         return self._one("SELECT * FROM courses WHERE id = ?", id)
 
-    def add_term_course(self, name, credits, target, cutoffs):
+    def add_term_course(self, name, credits, target, cutoffs, items=()):
+        """Save a course with its (name, weight) items and return its id."""
         with self.connect() as db:
-            return db.execute(
+            id = db.execute(
                 "INSERT INTO courses (name, credits, target, cutoffs) VALUES (?, ?, ?, ?)",
                 (name, credits, target, cutoffs),
             ).lastrowid
+            db.executemany(
+                "INSERT INTO course_items (course_id, name, weight) VALUES (?, ?, ?)",
+                [(id, item, weight) for item, weight in items],
+            )
+            return id
 
     def update_term_course(self, id, name, credits, target, cutoffs):
         self._change(

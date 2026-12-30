@@ -31,6 +31,26 @@ class HomePageTests(unittest.TestCase):
             self.assertIn(text, page)
 
 
+class AddPageTests(unittest.TestCase):
+    def setUp(self):
+        use_temporary_data(self)
+        self.client = tracker.app.test_client()
+
+    def test_opens_the_right_section_and_confirms(self):
+        self.assertNotIn(" open>", self.client.get("/add/").text)
+        self.assertIn('id="task" open>', self.client.get("/add/?open=task").text)
+        data = {"name": "A", "due": "2027-01-05"}
+        response = self.client.post("/transfer/deadlines", data=data, follow_redirects=True)
+        self.assertIn("Deadline added.", response.text)
+
+    def test_mistakes_keep_what_was_typed(self):
+        data = {"name": "Keep me", "kind": "Lab", "due": "", "estimate": "2"}
+        page = self.client.post("/planner/tasks", data=data).text
+        self.assertIn('value="Keep me"', page)
+        self.assertIn('id="task" open>', page)
+        self.assertEqual(page.count('role="alert"'), 1)
+
+
 class ComingUpTests(unittest.TestCase):
     now = datetime(2027, 3, 1, 15, 0)  # a Monday
 

@@ -117,3 +117,21 @@ def term_gpa(courses):
 def round_down(number):
     """One decimal place, never making a grade look better than it is."""
     return number.quantize(TENTH, rounding=ROUND_FLOOR)
+
+
+def read_outline(text):
+    """Read lines like "Midterm exam 25%" into [("Midterm exam", "25"), ...].
+
+    Returns (items, None), or (None, the line that couldn't be read).
+    """
+    items = []
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        name, _, weight = line.strip().replace("\t", " ").replace(" %", "%").rpartition(" ")
+        weight = read_number(weight, 100)
+        name = name.strip().rstrip(":-=,").strip()
+        if not name or not weight:
+            return None, line.strip()
+        items.append((name[:100], f"{weight:f}"))
+    return items, None

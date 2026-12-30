@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+
+{% macro start(name, title, hint) %}
+<details class="adder" name="add" id="{{ name }}"{% if section == name %} open{% endif %}>
+  <summary><strong>{{ title }}</strong><span>{{ hint }}</span></summary>
+  {% if section == name and error %}<p class="errors" role="alert">{{ error }}</p>{% endif %}
+  {% if section == name and message %}<p class="done" role="status">{{ message }}</p>{% endif %}
+{% endmacro %}
+{% macro text(label, name, form, more="") %}<label>{{ label }} <input name="{{ name }}" value="{{ form[name] }}" autocomplete="off" {{ more|safe }}></label>{% endmacro %}
+{% macro choose(label, name, options, form) %}
+<label>{{ label }}
+  <select name="{{ name }}">
+    {% for option in options %}<option{% if option == form[name] %} selected{% endif %}>{{ option }}</option>{% endfor %}
+  </select>
+</label>
+{% endmacro %}
+
+{% block title %}Add{% endblock %}
+
+{% block content %}
+<h1>Add</h1>
+<p class="date">Pick what you want to add.</p>
+
+{{ start("money", "Money", "Split it across goals, or use one") }}
+  {% set form = forms.money or {} %}
+  {% if goals %}
+  <form class="add" method="post" action="{{ url_for('savings.add_money') }}">
+    <label>Type
+      <select name="kind">
+        <option value="add">Added</option>
+        <option value="take"{% if form.kind == "take" %} selected{% endif %}>Took out</option>
+      </select>
+    </label>
+    <label>Goal
+      <select name="where">
+        <option value="split">Split by my percentages</option>
+        {% for goal in goals %}<option value="{{ goal.id }}"{% if form.where == goal.id|string %} selected{% endif %}>Only {{ goal.name }}</option>{% endfor %}
+      </select>
+    </label>
+    {{ text("Amount ($)", "amount", form, 'inputmode="decimal" required') }}
+    <label>Date <input type="date" name="day" value="{{ form.day or today }}" max="{{ today }}" required></label>
+    {{ text("Note (optional)", "note", form, 'maxlength="200"') }}
+    <button>Save</button>
+  </form>
+  <p class="hint">Your split: {% for goal in goals %}{{ goal.name }} {{ goal.share }}%, {% endfor %}not assigned {{ unassigned }}%. <a href="{{ url_for('savings.overview') }}#split">Change</a></p>
+  {% else %}
+  <p class="empty">Add a savings goal first, further down this page.</p>
+  {% endif %}
+</details>
+
+{{ start("mark", "Mark", "A grade you got back") }}
+  {% set form = forms.mark or {} %}
+  {% if courses|selectattr("items")|list %}
+  <form class="add" method="post" action="{{ url_for('courses.add_mark') }}">
+    <label>For
+      <select name="item">
+        {% for course in courses if course["items"] %}
+        <optgroup label="{{ course.name }}">
+          {% for item in course["items"] %}{% set value = course.id ~ "-" ~ item.id %}
+          <option value="{{ value }}"{% if value == form.item %} selected{% endif %}>{{ item.name }} ({{ item.weight }}%){% if item.mark %}, now {{ item.mark|float|round(1) }}%{% endif %}</option>
+          {% endfor %}
+        </optgroup>
+        {% endfor %}
+      </select>
+    </label>
+    {{ text("Mark", "mark", form, 'placeholder="85 or 17/20" required') }}
+    <button>Save mark</button>
+  </form>
+  {% else %}
+  <p class="empty">Add a course and what it's graded on first, further down this page.</p>
+  {% endif %}
+</details>
+
+{{ start("task", "Task", "Assignments, studying and errands") }}
+  {% set form = forms.task or {} %}
+  <form class="add" method="post" action="{{ url_for('today.add_task') }}">
+    {{ text("Task", "name", form, 'maxlength="100" required') }}
+    {{ choose("Type", "kind", kinds, form) }}
+    <label>Due <input type="date" name="due" value="{{ form.due }}" required></label>
+    {{ text("Hours needed", "estimate", form, 'inputmode="decimal" placeholder="1.5"') }}
+    <button>Add task</button>
+  </form>
+  {% if typical %}<p class="hint">Your usual times: {% for kind, minutes in typical.items() %}{{ kind }} {{ minutes|duration }}{{ ", " if not loop.last }}{% endfor %}. Leave the hours blank to use them.</p>{% endif %}
+</details>
+
+{{ start("event", "Event", "Anything not in Google Calendar") }}
+  {% set form = forms.event or {} %}
+  <form class="add" method="post" action="{{ url_for('today.add_event') }}">
+    {{ text("Event", "name", form, 'maxlength="100" required') }}
+    <label>Date <input type="date" name="day" value="{{ form.day }}" required></label>
+    <label>Starts <input type="time" name="start" value="{{ form.start }}"></label>
+    <label>Ends <input type="time" name="finish" value="{{ form.finish }}"></label>
+    <button>Add event</button>
+  </form>
+</details>
+
+{{ start("course", "Course", "Everything from the syllabus at once") }}
+  {% set form = forms.course or {} %}
+  <form class="add" method="post" action="{{ url_for('courses.new_course') }}">
+    {{ text("Course name", "name", form, 'maxlength="100" required') }}
+    {{ text("Credits", "credits", form, 'inputmode="decimal" required') }}
+    {{ text("Grade you want in % (optional)", "target", form, 'inputmode="decimal"') }}
+    <label class="wide">What it's graded on
+      <small>One per line, ending with its weight, like Midterm 25.</small>
+      <textarea name="outline" placeholder="Labs 20&#10;Midterm 30&#10;Final exam 50">{{ form.outline }}</textarea>
+    </label>
+    <label class="wide">Letter cutoffs (optional)
+      <small>One per line: the letter, then the lowest percent that earns it, like A- 85. Include F 0 so every grade gets a letter.</small>
+      <textarea name="cutoffs">{{ form.cutoffs }}</textarea>
+    </label>
+    <button>Add course</button>
+  </form>
+</details>
+
+{{ start("item", "Course item", "Something the syllabus list missed") }}
+  {% set form = forms.item or {} %}
+  {% if courses %}
+  <form class="add" method="post" action="{{ url_for('courses.add_item') }}">
+    <label>Course
+      <select name="course">
+        {% for course in courses %}<option value="{{ course.id }}"{% if form.course == course.id|string %} selected{% endif %}>{{ course.name }}</option>{% endfor %}
+      </select>
+    </label>
+    {{ text("Name", "name", form, 'maxlength="100" placeholder="Midterm" required') }}
+    {{ text("Weight (%)", "weight", form, 'inputmode="decimal" required') }}
+    {{ text("Mark (optional)", "mark", form, 'placeholder="85 or 17/20"') }}
+    <button>Add</button>
+  </form>
+  {% else %}
+  <p class="empty">Add a course first.</p>
+  {% endif %}
+</details>
+
+{{ start("goal", "Savings goal", "With its share of new money") }}
+  {% set form = forms.goal or {} %}
+  <form class="add" method="post" action="{{ url_for('savings.add_goal') }}">
+    {% include "savings_fields.html" %}
+    {{ text("Share of new money (%)", "share", form, 'inputmode="decimal" placeholder="' ~ unassigned ~ '"') }}
+    <button>Add goal</button>
+  </form>
+  <p class="hint">{{ unassigned }}% isn't assigned to a goal yet. Leave the share blank to use all of it.</p>
+</details>
+
+{{ start("transfer", "Transfer course", "Required by UofA") }}
+  {% set form = forms.transfer or {} %}
+  <form class="add" method="post" action="{{ url_for('transfer.add_course') }}">
+    {{ text("Course", "name", form, 'maxlength="100" required') }}
+    {{ text("Note (optional)", "note", form, 'maxlength="300" placeholder="Minimum grade"') }}
+    {{ choose("Status", "status", statuses, form) }}
+    <button>Add course</button>
+  </form>
+</details>
+
+{{ start("deadline", "Transfer deadline", "Shows a countdown") }}
+  {% set form = forms.deadline or {} %}
+  <form class="add" method="post" action="{{ url_for('transfer.add_deadline') }}">
+    {{ text("Deadline", "name", form, 'maxlength="100" required') }}
+    <label>Date <input type="date" name="due" value="{{ form.due }}" required></label>
+    <button>Add deadline</button>
+  </form>
+</details>
+{% endblock %}

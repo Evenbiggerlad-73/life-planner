@@ -5,8 +5,6 @@
 {% block content %}
 <h1>Transfer checklist</h1>
 
-{% if error %}<p class="errors" role="alert">{{ error }}</p>{% endif %}
-
 <section class="scoreboard pair" aria-label="Transfer summary">
   <div class="score">
     <h2>Required courses done</h2>
@@ -35,16 +33,7 @@
   <p class="empty">Nothing here yet. Add each course listed on UofA's official transfer page.</p>
   {% endif %}
 
-  <form class="add" method="post" action="{{ url_for('transfer.add_course') }}">
-    <label>Course <input name="name" value="{{ course_form.name }}" maxlength="100" autocomplete="off" required></label>
-    <label>Note (optional) <input name="note" value="{{ course_form.note }}" maxlength="300" placeholder="Minimum grade, equivalent course" autocomplete="off"></label>
-    <label>Status
-      <select name="status">
-        {% for status in statuses %}<option{% if status == course_form.status %} selected{% endif %}>{{ status }}</option>{% endfor %}
-      </select>
-    </label>
-    <button>Add course</button>
-  </form>
+  <p class="actions"><a href="{{ url_for('adding.add', open='transfer') }}">Add a required course</a></p>
 </section>
 
 <section class="lineup">
@@ -63,10 +52,6 @@
   <p class="empty">No deadlines yet. Check the dates on UofA's official site before you add them.</p>
   {% endif %}
 
-  <form class="add" method="post" action="{{ url_for('transfer.add_deadline') }}">
-    <label>Deadline <input name="name" value="{{ deadline_form.name }}" maxlength="100" autocomplete="off" required></label>
-    <label>Date <input type="date" name="due" value="{{ deadline_form.due }}" required></label>
-    <button>Add deadline</button>
-  </form>
+  <p class="actions"><a href="{{ url_for('adding.add', open='deadline') }}">Add a deadline</a></p>
 </section>
 {% endblock %}

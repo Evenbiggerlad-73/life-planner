@@ -9,14 +9,46 @@
 {% if goals %}
 {% include "savings_list.html" %}
 {% else %}
-<p class="empty">No goals yet. Add one below, such as moving out.</p>
+<p class="empty">No goals yet.</p>
+{% endif %}
+<p class="actions">
+  {% if goals %}<a href="{{ url_for('adding.add', open='money') }}">Add or take out money</a>{% endif %}
+  <a href="{{ url_for('adding.add', open='goal') }}">Add a goal</a>
+</p>
+
+{% if goals %}
+<section class="lineup" id="split">
+  <h2>How new money is split</h2>
+  <p class="hint">Set the percentage each goal gets. They can add up to less than 100%, and the rest stays out of your goals.</p>
+  <form class="add" method="post" action="{{ url_for('savings.save_shares') }}">
+    {% for goal in goals %}
+    {% set key = "share_" ~ goal.id %}
+    <label>{{ goal.name }} (%) <input name="{{ key }}" value="{{ shares[key] }}" inputmode="decimal" autocomplete="off"></label>
+    {% endfor %}
+    <button>Save percentages</button>
+  </form>
+  <p class="hint">Not assigned right now: {{ unassigned }}%</p>
+</section>
 {% endif %}
 
-<section class="lineup">
-  <h2>Add a goal</h2>
-  <form class="add" method="post">
-    {% include "savings_fields.html" %}
-    <button>Add goal</button>
-  </form>
+{% if deposits %}
+<section class="lineup" id="splits">
+  <h2>Recent splits</h2>
+  <ul class="rows">
+    {% for deposit in deposits %}
+    <li>
+      <div class="what">
+        <strong>{{ deposit.day|long_date }}{% if deposit.note %}, {{ deposit.note }}{% endif %}</strong>
+        <small>{% for part in deposit.parts %}{{ part.name }} {{ part.amount|money }}{{ ", " if not loop.last }}{% endfor %}{% if deposit.unassigned %}, not assigned {{ deposit.unassigned|money }}{% endif %}</small>
+      </div>
+      <span class="status">{{ deposit.amount|money }}</span>
+      <form method="post" action="{{ url_for('savings.delete_deposit', id=deposit.id) }}"
+            onsubmit="return confirm('Undo this split? The money comes back out of every goal.')">
+        <button class="link">Undo</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
 </section>
+{% endif %}
 {% endblock %}

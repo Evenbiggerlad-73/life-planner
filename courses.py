@@ -5,8 +5,9 @@ from decimal import Decimal
 from flask import Blueprint, abort, current_app, redirect, render_template, request, url_for
 
 import transfer
+from adding import saved, show_add
 from grades import (
-    letter_for, read_mark, read_number, read_scale, round_down, standing, target_result, term_gpa,
+    letter_for, read_mark, read_number, read_outline, read_scale, round_down, standing, target_result, term_gpa,
 )
 
 pages = Blueprint("courses", __name__, url_prefix="/courses")
@@ -120,11 +121,6 @@ def find_course(id):
     return with_standing(store().term_course(id) or abort(404))
 
 
-def show_course(id, form=None, error=None):
-    page = render_template("course.html", course=find_course(id), form=form or {}, error=error)
-    return page, 400 if error else 200
-
-
 @pages.get("/")
 def overview():
     upcoming = transfer.next_deadline(transfer.deadlines_with_countdowns())
@@ -133,20 +129,41 @@ def overview():
     )
 
 
-@pages.route("/new", methods=["GET", "POST"])
+@pages.post("/new")
 def new_course():
-    form, error = {}, None
-    if request.method == "POST":
-        form, error = read_course()
-        if not error:
-            return redirect(url_for(".course", id=store().add_term_course(**form)))
-    page = render_template("course_edit.html", id=None, form=form, error=error)
-    return page, 400 if error else 200
+    form, error = read_course()
+    form["outline"] = request.form.get("outline", "").strip()
+    items, bad_line = read_outline(form["outline"])
+    if not error and bad_line:
+        error = f"Couldn't read \"{bad_line}\". End each line with its weight, like Midterm 25."
+    if error:
+        return show_add("course", form, error)
+    store().add_term_course(
+        form["name"], form["credits"], form["target"], form["cutoffs"], items
+    )
+    return saved("course")
 
 
 @pages.get("/<int:id>")
 def course(id):
-    return show_course(id)
+    return render_template("course.html", course=find_course(id))
+
+
+@pages.post("/marks")
+def add_mark():
+    """Fill in the mark for something already in a course."""
+    form = typed("item", "mark")
+    course_id, _, item_id = form["item"].partition("-")
+    item = None
+    if course_id.isdecimal() and item_id.isdecimal():
+        item = store().item(int(course_id), int(item_id))
+    if not item:
+        return show_add("mark", form, "Choose what the mark is for.")
+    mark = read_mark(form["mark"])
+    if mark is None:
+        return show_add("mark", form, "Enter the mark as a percent, like 85, or as points, like 17/20.")
+    store().update_item(item["course_id"], item["id"], item["name"], item["weight"], f"{mark:f}")
+    return saved("mark")
 
 
 @pages.route("/<int:id>/edit", methods=["GET", "POST"])
@@ -167,14 +184,19 @@ def delete_course(id):
     return redirect(url_for("courses.overview"))
 
 
-@pages.post("/<int:id>/items")
-def add_item(id):
-    find_course(id)
+@pages.post("/items")
+def add_item():
     form, values, error = read_item()
+    form["course"] = request.form.get("course", "")
+    course = None
+    if form["course"].isdecimal():
+        course = store().term_course(int(form["course"]))
+    if not course:
+        error = "Choose a course."
     if error:
-        return show_course(id, form, error)
-    store().add_item(id, **values)
-    return redirect(url_for(".course", id=id))
+        return show_add("item", form, error)
+    store().add_item(course["id"], **values)
+    return saved("item")
 
 
 @pages.route("/<int:id>/items/<int:item_id>", methods=["GET", "POST"])

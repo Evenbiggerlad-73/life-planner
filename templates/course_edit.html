@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 
-{% block title %}{{ "Edit course" if id else "Add a course" }}{% endblock %}
+{% block title %}Edit course{% endblock %}
 
 {% block content %}
-<h1>{{ "Edit course" if id else "Add a course" }}</h1>
+<h1>Edit course</h1>
 {% if error %}<p class="errors" role="alert">{{ error }}</p>{% endif %}
 
 <form class="edit" method="post">
@@ -14,14 +14,12 @@
     <small>From this course's outline. One per line: the letter, then the lowest percent that earns it, like A- 85. Include F 0 so every grade gets a letter.</small>
     <textarea name="cutoffs">{{ form.cutoffs }}</textarea>
   </label>
-  <button>{{ "Save changes" if id else "Add course" }}</button>
-  <a href="{{ url_for('courses.course', id=id) if id else url_for('courses.overview') }}">Cancel</a>
+  <button>Save changes</button>
+  <a href="{{ url_for('courses.course', id=id) }}">Cancel</a>
 </form>
 
-{% if id %}
 <form class="remove" method="post" action="{{ url_for('courses.delete_course', id=id) }}"
       onsubmit="return confirm('Remove this course and all its marks? This cannot be undone.')">
   <button class="quiet">Remove this course</button>
 </form>
-{% endif %}
 {% endblock %}

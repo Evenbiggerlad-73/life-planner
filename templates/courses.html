@@ -40,8 +40,9 @@
   <p class="empty">No courses yet. Add one when you have its course outline.</p>
   {% endif %}
   <p class="actions">
-    <a href="{{ url_for('courses.new_course') }}">Add a course</a>
+    <a href="{{ url_for('adding.add', open='course') }}">Add a course</a>
     <a href="{{ url_for('courses.edit_points') }}">GPA points</a>
+    <a href="{{ url_for('target') }}">Target grade calculator</a>
   </p>
 </section>
 

@@ -5,7 +5,6 @@
 
 {% block content %}
 <h1>{{ course.name }}</h1>
-{% if error %}<p class="errors" role="alert">{{ error }}</p>{% endif %}
 
 <section class="scoreboard pair" aria-label="Course summary">
   <div class="score">
@@ -52,11 +51,9 @@
   <p class="empty">Nothing here yet. Add everything in the outline that has a weight, even before it's marked.</p>
   {% endif %}
 
-  <form class="add" method="post" action="{{ url_for('courses.add_item', id=course.id) }}">
-    <label>Name <input name="name" value="{{ form.name }}" maxlength="100" placeholder="Midterm" autocomplete="off" required></label>
-    <label>Weight (%) <input name="weight" value="{{ form.weight }}" inputmode="decimal" autocomplete="off" required></label>
-    <label>Mark (optional) <input name="mark" value="{{ form.mark }}" placeholder="85 or 17/20" autocomplete="off"></label>
-    <button>Add</button>
-  </form>
+  <p class="actions">
+    <a href="{{ url_for('adding.add', open='mark') }}">Enter a mark</a>
+    <a href="{{ url_for('adding.add', open='item') }}">Add something with a weight</a>
+  </p>
 </section>
 {% endblock %}

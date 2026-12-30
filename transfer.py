@@ -4,6 +4,7 @@ from datetime import date
 
 from flask import Blueprint, abort, current_app, redirect, render_template, request, url_for
 
+from adding import saved, show_add
 from storage import STATUSES
 
 pages = Blueprint("transfer", __name__, url_prefix="/transfer")
@@ -63,44 +64,35 @@ def read_deadline():
     return form, None
 
 
-def show_checklist(course_form=None, deadline_form=None, error=None):
+@pages.get("/")
+def checklist():
     courses = store().courses()
     deadlines = deadlines_with_countdowns()
-    page = render_template(
+    return render_template(
         "transfer.html",
         courses=courses,
         done_count=sum(course["status"] == "Done" for course in courses),
         deadlines=deadlines,
         next_deadline=next_deadline(deadlines),
-        statuses=STATUSES,
-        course_form=course_form or {},
-        deadline_form=deadline_form or {},
-        error=error,
     )
-    return page, 400 if error else 200
-
-
-@pages.get("/")
-def checklist():
-    return show_checklist()
 
 
 @pages.post("/courses")
 def add_course():
     form, error = read_course()
     if error:
-        return show_checklist(course_form=form, error=error)
+        return show_add("transfer", form, error)
     store().add_course(**form)
-    return redirect(url_for(".checklist"))
+    return saved("transfer")
 
 
 @pages.post("/deadlines")
 def add_deadline():
     form, error = read_deadline()
     if error:
-        return show_checklist(deadline_form=form, error=error)
+        return show_add("deadline", form, error)
     store().add_deadline(form["name"], form["due"])
-    return redirect(url_for(".checklist"))
+    return saved("deadline")
 
 
 @pages.route("/courses/<int:id>", methods=["GET", "POST"])

@@ -95,8 +95,8 @@ class CalendarPageTests(unittest.TestCase):
         self.assertIn("1 assignment", page)
         self.assertIn("Found in your calendar", self.client.get("/planner/").text)
         data = {"name": "Lab 3", "due": day.isoformat()}
-        self.assertIn('value="Lab 3" maxlength', self.client.post("/planner/assignment", data=data).text)
-        page = self.client.post("/planner/tasks", data=data | {"kind": "Lab", "estimate": "1"}, follow_redirects=True).text
+        self.assertIn('value="Lab 3" autocomplete', self.client.post("/planner/assignment", data=data).text)
+        page = self.client.post("/planner/tasks", data=data | {"kind": "Lab", "estimate": "1"}).text
         page = self.client.get("/planner/").text
         self.assertNotIn("Found in your calendar", page)
 

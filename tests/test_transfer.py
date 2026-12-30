@@ -5,7 +5,7 @@ from datetime import date, timedelta
 
 import app as tracker
 from storage import Storage
-from tests.helpers import use_temporary_data
+from tests.helpers import send, use_temporary_data
 from transfer import countdown
 
 
@@ -19,7 +19,7 @@ class TransferTests(unittest.TestCase):
         self.client = tracker.app.test_client()
 
     def post(self, path, **data):
-        return self.client.post(f"/transfer/{path}", data=data, follow_redirects=True)
+        return send(self.client, f"/transfer/{path}", data, "/transfer/")
 
     def test_course_can_be_added_changed_and_removed(self):
         page = self.post("courses", name="Sample 101", note="Min B", status="Not started").text

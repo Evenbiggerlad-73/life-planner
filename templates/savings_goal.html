@@ -5,7 +5,6 @@
 
 {% block content %}
 <h1>{{ goal.name }}</h1>
-{% if error %}<p class="errors" role="alert">{{ error }}</p>{% endif %}
 
 <section class="scoreboard pair" aria-label="Goal summary">
   <div class="score">
@@ -37,24 +36,12 @@
   {% else %}
   <p>At your pace so far, this would take more than 50 years.</p>
   {% endif %}
-  <p><a href="{{ url_for('savings.edit_goal', id=goal.id) }}">Edit goal</a></p>
+  <p>This goal gets {{ goal.share }}% of money you split.</p>
+  <p class="actions">
+    <a href="{{ url_for('adding.add', open='money') }}">Add or take out money</a>
+    <a href="{{ url_for('savings.edit_goal', id=goal.id) }}">Edit goal</a>
+  </p>
 </div>
-
-<section class="lineup">
-  <h2>Add or take out money</h2>
-  <form class="add" method="post" action="{{ url_for('savings.add_entry', id=goal.id) }}">
-    <label>Type
-      <select name="kind">
-        <option value="add">Added</option>
-        <option value="take"{% if form.kind == "take" %} selected{% endif %}>Took out</option>
-      </select>
-    </label>
-    <label>Amount ($) <input name="amount" value="{{ form.amount }}" inputmode="decimal" autocomplete="off" required></label>
-    <label>Date <input type="date" name="day" value="{{ form.day }}" max="{{ today }}" required></label>
-    <label>Note (optional) <input name="note" value="{{ form.note }}" maxlength="200" autocomplete="off"></label>
-    <button>Save</button>
-  </form>
-</section>
 
 <section class="lineup">
   <h2>History</h2>
@@ -63,10 +50,14 @@
     <li>
       <div class="what"><strong>{{ entry.day|long_date }}</strong>{% if entry.note %}<small>{{ entry.note }}</small>{% endif %}</div>
       <span class="status">{{ "+" if entry.amount > 0 }}{{ entry.amount|money }}</span>
+      {% if entry.deposit_id %}
+      <a href="{{ url_for('savings.overview') }}#splits">Split</a>
+      {% else %}
       <form method="post" action="{{ url_for('savings.delete_entry', id=goal.id, entry_id=entry.id) }}"
             onsubmit="return confirm('Remove this entry? This cannot be undone.')">
         <button class="link" aria-label="Remove entry from {{ entry.day|long_date }}">Remove</button>
       </form>
+      {% endif %}
     </li>
     {% endfor %}
     <li>

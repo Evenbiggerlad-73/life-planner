@@ -1,10 +1,13 @@
-"""The savings pages: goals, and the money you add or take out."""
+"""The savings pages: goals, how new money is split, and money in and out."""
 
 from datetime import date
+from decimal import Decimal
 
 from flask import Blueprint, abort, current_app, redirect, render_template, request, url_for
 
-from money import progress, show_money, to_cents
+from adding import saved, show_add
+from grades import read_number
+from money import progress, show_money, split_money, to_cents
 
 pages = Blueprint("savings", __name__, url_prefix="/savings")
 pages.add_app_template_filter(show_money, "money")
@@ -64,7 +67,7 @@ def read_goal():
     """Return what was typed, the cleaned-up values, and any problem."""
     form = {
         key: request.form.get(key, "").strip()
-        for key in ("name", "target", "starting", "target_date")
+        for key in ("name", "target", "starting", "target_date", "share")
     }
     values = {
         "name": form["name"],
@@ -86,57 +89,116 @@ def read_goal():
     return form, values, None
 
 
+def share_left(goals):
+    """The percentage that isn't assigned to any goal yet."""
+    return 100 - sum(Decimal(goal["share"]) for goal in goals)
+
+
+def show_overview(form=None, error=None):
+    goals = goals_with_progress()
+    page = render_template(
+        "savings.html",
+        goals=goals,
+        shares=form or {f"share_{goal['id']}": goal["share"] for goal in goals},
+        unassigned=share_left(goals),
+        deposits=store().deposits(),
+        error=error,
+    )
+    return page, 400 if error else 200
+
+
 @pages.get("/")
 def overview():
-    return render_template("savings.html", goals=goals_with_progress(), form={}, error=None)
+    return show_overview()
 
 
 @pages.post("/")
 def add_goal():
     form, values, error = read_goal()
     if error:
-        page = render_template(
-            "savings.html", goals=goals_with_progress(), form=form, error=error
-        )
-        return page, 400
-    store().add_goal(**values, started=date.today().isoformat())
+        return show_add("goal", form, error)
+    available = share_left(store().goals())
+    share = read_number(form["share"], 100) if form["share"] else available
+    if share is None:
+        return show_add("goal", form, "Enter the percentage as a number from 0 to 100.")
+    if share > available:
+        return show_add("goal", form, (
+            f"Only {available}% isn't assigned yet. Enter that or less, or change your "
+            "other percentages on the Savings page first."
+        ))
+    store().add_goal(**values, started=date.today().isoformat(), share=f"{share:f}")
+    return saved("goal")
+
+
+@pages.post("/shares")
+def save_shares():
+    form, shares = {}, {}
+    for goal in store().goals():
+        key = f"share_{goal['id']}"
+        form[key] = request.form.get(key, "").strip()
+        share = read_number(form[key] or "0", 100)
+        if share is None:
+            return show_overview(form, f"{goal['name']}: enter a number from 0 to 100.")
+        shares[goal["id"]] = share
+    total = sum(shares.values())
+    if total > 100:
+        return show_overview(form, f"Those add up to {total}%. The most is 100%.")
+    store().save_shares({id: f"{share:f}" for id, share in shares.items()})
     return redirect(url_for(".overview"))
-
-
-def show_goal(goal, form=None, error=None):
-    today = date.today().isoformat()
-    page = render_template(
-        "savings_goal.html", goal=goal, form=form or {"day": today}, today=today, error=error
-    )
-    return page, 400 if error else 200
 
 
 @pages.get("/<int:id>")
 def goal(id):
-    return show_goal(find_goal(id))
+    return render_template("savings_goal.html", goal=find_goal(id))
 
 
-@pages.post("/<int:id>/entries")
-def add_entry(id):
-    goal = find_goal(id)
-    form = {key: request.form.get(key, "").strip() for key in ("kind", "amount", "day", "note")}
+@pages.post("/money")
+def add_money():
+    names = ("kind", "where", "amount", "day", "note")
+    form = {key: request.form.get(key, "").strip() for key in names}
+    goals = {str(goal["id"]): goal for goal in goals_with_progress()}
     amount = to_cents(form["amount"])
     try:
         day = date.fromisoformat(form["day"])
     except ValueError:
-        return show_goal(goal, form, "Choose a date.")
+        return show_add("money", form, "Choose a date.")
     if not amount:
-        return show_goal(goal, form, "Enter an amount above zero, like 50 or 50.25.")
+        return show_add("money", form, "Enter an amount above zero, like 50 or 50.25.")
     if form["kind"] not in ("add", "take"):
-        return show_goal(goal, form, "Choose whether you added or took out money.")
+        return show_add("money", form, "Choose whether you added or took out money.")
     if day > date.today():
-        return show_goal(goal, form, "The date can't be in the future.")
+        return show_add("money", form, "The date can't be in the future.")
+
+    if form["where"] == "split":
+        if form["kind"] == "take":
+            return show_add("money", form, "Choose which goal you took the money from.")
+        parts, unassigned = split_money(amount, [
+            (goal["id"], Decimal(goal["share"]), goal["progress"]["left"])
+            for goal in goals.values()
+        ])
+        if not parts:
+            return show_add("money", form, (
+                "There's nothing to split this across. Set percentages on the Savings page, "
+                "or choose one goal."
+            ))
+        store().add_deposit(day.isoformat(), amount, unassigned, form["note"], parts)
+        return redirect(url_for(".overview") + "#splits")
+
+    goal = goals.get(form["where"])
+    if not goal:
+        return show_add("money", form, "Choose where the money goes.")
     if form["kind"] == "take":
         if amount > goal["progress"]["saved"]:
-            return show_goal(goal, form, "That's more than you have saved for this goal.")
+            return show_add("money", form, "That's more than you have saved for that goal.")
         amount = -amount
-    store().add_entry(id, day.isoformat(), amount, form["note"])
-    return redirect(url_for(".goal", id=id))
+    store().add_entry(goal["id"], day.isoformat(), amount, form["note"])
+    return saved("money")
+
+
+@pages.post("/deposits/<int:id>/delete")
+def delete_deposit(id):
+    store().delete_deposit(id)
+    return redirect(url_for(".overview"))
 
 
 @pages.post("/<int:id>/entries/<int:entry_id>/delete")

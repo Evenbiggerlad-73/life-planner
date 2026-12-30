@@ -72,3 +72,21 @@ def progress(target, starting, entries, started, target_date, today):
         "finish": finish,
         "on_time": finish <= target_date if finish and target_date else None,
     }
+
+
+def split_money(amount, goals):
+    """Split an amount across goals by percentage.
+
+    goals: list of (id, share in percent, cents still needed)
+    Returns ({id: cents}, cents not assigned). A goal never gets more than it
+    still needs, and anything extra is left unassigned.
+    """
+    exact = {id: amount * share / 100 for id, share, _ in goals}
+    parts = {id: int(cents) for id, cents in exact.items()}
+    # Hand out the cents lost to rounding, biggest fraction first.
+    lost = int(sum(exact.values())) - sum(parts.values())
+    for id in sorted(exact, key=lambda id: exact[id] - parts[id], reverse=True)[:lost]:
+        parts[id] += 1
+    parts = {id: min(parts[id], needed) for id, _, needed in goals}
+    parts = {id: cents for id, cents in parts.items() if cents}
+    return parts, amount - sum(parts.values())

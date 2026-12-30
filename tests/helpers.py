@@ -17,3 +17,15 @@ def use_temporary_data(test):
     swap.start()
     test.addCleanup(swap.stop)
     return store
+
+
+def send(client, path, data, page):
+    """Send a form, then open the page that shows the result.
+
+    Adding something leads back to the Add page, so page is opened instead.
+    """
+    response = client.post(path, data=data)
+    if response.status_code != 302:
+        return response
+    place = response.location.split("#")[0]
+    return client.get(page if place.startswith("/add/") else place)

@@ -9,12 +9,11 @@ import courses
 import gcal
 import savings
 import transfer
-from planner import clock_minutes, free_minutes, plan, show_time, time_left, typical_time
+from adding import KINDS, saved, show_add, typical_times
+from planner import clock_minutes, free_minutes, plan, show_time, time_left
 
 pages = Blueprint("today", __name__, url_prefix="/planner")
 pages.add_app_template_filter(show_time, "duration")
-
-KINDS = ("Assignment", "Lab", "Essay", "Problem set", "Reading", "Studying", "Errand", "Other")
 
 # Used until you set your own. Both blank means no study time on those days.
 DEFAULT_HOURS = {
@@ -153,15 +152,6 @@ def planned_tasks(free_on, today):
         task["overdue"] = task["due_day"] < today
         task["start_now"] = task["plan"]["start"] == today
     return tasks
-
-
-def typical_times():
-    """Your usual time for each kind of task, from the ones you've finished."""
-    finished = {}
-    for task in store().finished_tasks():
-        if task["spent"]:
-            finished.setdefault(task["kind"], []).append(task["spent"])
-    return {kind: typical_time(finished[kind]) for kind in KINDS if kind in finished}
 
 
 # Reading the forms
@@ -306,47 +296,37 @@ def show_home():
     )
 
 
-def show_planner(task_form=None, event_form=None, error=None):
+@pages.get("/")
+def planner():
     today = date.today()
     _, assignments, tasks, _ = load_plan(today)
-    page = render_template(
+    return render_template(
         "planner.html",
         tasks=tasks,
         events=store().events_from(today.isoformat()),
         finished=store().finished_tasks()[:5],
-        typical=typical_times(),
         calendar=calendar_status(),
         assignments=assignments,
         hours=study_hours(),
-        kinds=KINDS,
-        task_form=task_form or {},
-        event_form=event_form or {},
-        error=error,
     )
-    return page, 400 if error else 200
-
-
-@pages.get("/")
-def planner():
-    return show_planner()
 
 
 @pages.post("/tasks")
 def add_task():
     form, values, error = read_task()
     if error:
-        return show_planner(task_form=form, error=error)
+        return show_add("task", form, error)
     store().add_task(**values)
-    return redirect(url_for("home"))
+    return saved("task")
 
 
 @pages.post("/events")
 def add_event():
     form, values, error = read_event()
     if error:
-        return show_planner(event_form=form, error=error)
+        return show_add("event", form, error)
     store().add_event(**values)
-    return redirect(url_for("home"))
+    return saved("event")
 
 
 def show_edit(kind, id, form, error):
@@ -414,7 +394,7 @@ def edit_hours():
 @pages.post("/assignment")
 def use_assignment():
     """Fill in the task form from an assignment found in the calendar."""
-    return show_planner(task_form=typed("name", "due"))
+    return show_add("task", typed("name", "due"))
 
 
 @pages.route("/calendar", methods=["GET", "POST"])

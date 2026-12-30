@@ -4,7 +4,7 @@ import unittest
 from datetime import date, timedelta
 
 import app as tracker
-from tests.helpers import use_temporary_data
+from tests.helpers import send, use_temporary_data
 
 
 def in_days(days):
@@ -19,7 +19,7 @@ class TodayTests(unittest.TestCase):
         self.hours("18:00", "20:00")
 
     def post(self, path, **data):
-        return self.client.post(f"/planner/{path}", data=data, follow_redirects=True)
+        return send(self.client, f"/planner/{path}", data, "/")
 
     def hours(self, start, end):
         return self.post(
@@ -58,7 +58,7 @@ class TodayTests(unittest.TestCase):
         self.post("tasks/1", name="A", kind="Lab", due=in_days(10), estimate="2", spent="3.5", done="on")
         self.assertEqual(self.store.tasks(), [])
         self.add_task(estimate="")
-        self.assertIn("Lab 3 h 30 min", self.client.get("/planner/").text)
+        self.assertIn("Lab 3 h 30 min", self.client.get("/add/").text)
         self.assertEqual(self.store.tasks()[0]["estimate"], 210)
 
     def test_no_study_hours_does_not_crash(self):

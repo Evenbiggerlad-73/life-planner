@@ -8,7 +8,7 @@
     <h1>Home</h1>
     <p class="date">{{ today|long_date }}</p>
   </div>
-  <a class="button" href="{{ url_for('today.planner') }}">Add task or event</a>
+  <a class="button" href="{{ url_for('adding.add') }}">Add something</a>
 </div>
 
 <section class="scoreboard" aria-label="Summary">
@@ -26,7 +26,7 @@
   </div>
 </section>
 {% if not savings %}
-<p class="hint"><a href="{{ url_for('savings.overview') }}">Add a savings goal</a> to see your progress here.</p>
+<p class="hint"><a href="{{ url_for('adding.add', open='goal') }}">Add a savings goal</a> to see your progress here.</p>
 {% elif savings.goals|length > 1 %}
 <p class="hint">Savings are totals across {{ savings.goals|length }} goals. <a href="{{ url_for('savings.overview') }}">See each one</a></p>
 {% endif %}

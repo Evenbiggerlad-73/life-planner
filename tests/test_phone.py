@@ -32,7 +32,7 @@ class PhoneTests(unittest.TestCase):
 
     def test_phone_needs_the_code(self):
         code = phone.allow_phones(tracker.app, PC)
-        for path in ("/", "/", "/savings/", "/transfer/", "/courses/new", "/target"):
+        for path in ("/", "/", "/savings/", "/transfer/", "/courses/", "/add/", "/target"):
             self.assertEqual(self.visit(path).location, "/sign-in", path)
         blocked = self.visit("/savings/", method="POST", data={"name": "A", "target": "5"})
         self.assertEqual(blocked.location, "/sign-in")

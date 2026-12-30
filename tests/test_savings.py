@@ -1,11 +1,14 @@
 """Checks for the savings math and pages, with answers worked out by hand."""
 
+import sqlite3
 import unittest
 from datetime import date, timedelta
+from decimal import Decimal as D
 
 import app as tracker
-from money import progress, show_money, to_cents
-from tests.helpers import use_temporary_data
+from money import progress, show_money, split_money, to_cents
+from storage import Storage
+from tests.helpers import send, use_temporary_data
 
 TODAY = date(2027, 3, 1)
 
@@ -44,6 +47,21 @@ class MoneyTests(unittest.TestCase):
         soon = self.check(target_date=TODAY + timedelta(days=5))
         self.assertEqual(soon["monthly"], 100_000)
 
+    def test_splitting_money(self):
+        # $500 at 60% and 25% is $300 and $125, with $75 not assigned.
+        goals = [(1, D(60), 10**9), (2, D(25), 10**9)]
+        self.assertEqual(split_money(50_000, goals), ({1: 30_000, 2: 12_500}, 7_500))
+
+    def test_no_cent_is_lost_in_a_split(self):
+        thirds = [(1, D("33.4"), 10**9), (2, D("33.3"), 10**9), (3, D("33.3"), 10**9)]
+        for amount in (1, 2, 100, 9_999, 12_345):
+            parts, unassigned = split_money(amount, thirds)
+            self.assertEqual((sum(parts.values()), unassigned), (amount, 0))
+
+    def test_a_goal_never_gets_more_than_it_needs(self):
+        goals = [(1, D(50), 1_000), (2, D(50), 10**9), (3, D(0), 10**9)]
+        self.assertEqual(split_money(10_000, goals), ({1: 1_000, 2: 5_000}, 4_000))
+
     def test_other_situations(self):
         self.assertEqual(self.check(started=ago(3))["pace"], "too_soon")
         self.assertEqual(self.check()["pace"], "not_growing")
@@ -57,15 +75,17 @@ class SavingsPageTests(unittest.TestCase):
         self.store = use_temporary_data(self)
         self.client = tracker.app.test_client()
 
-    def post(self, path="", **data):
-        return self.client.post(f"/savings/{path}", data=data, follow_redirects=True)
+    def post(self, path="", page="/savings/", **data):
+        return send(self.client, f"/savings/{path}", data, page)
 
     def add_goal(self):
         return self.post(name="Sample goal", target="1,000", starting="100", target_date="")
 
-    def entry(self, kind, amount, day=None):
+    def entry(self, kind, amount, day=None, where="1"):
         day = day or date.today().isoformat()
-        return self.post("1/entries", kind=kind, amount=amount, day=day, note="")
+        return self.post(
+            "money", "/savings/1", kind=kind, where=where, amount=amount, day=day, note=""
+        )
 
     def test_adding_and_taking_out_money(self):
         self.assertIn("$100 of $1,000", self.add_goal().text)
@@ -81,10 +101,61 @@ class SavingsPageTests(unittest.TestCase):
         tomorrow = (date.today() + timedelta(days=1)).isoformat()
         bad = [
             self.entry("take", "100.01"), self.entry("add", "0"), self.entry("add", "abc"),
-            self.entry("other", "5"), self.entry("add", "5", tomorrow), self.entry("add", "5", "x"),
+            self.entry("other", "5"), self.entry("add", "5", where="9"),
+            self.entry("take", "5", where="split"), self.entry("add", "5", tomorrow), self.entry("add", "5", "x"),
         ]
-        self.assertEqual([response.status_code for response in bad], [400] * 6)
+        self.assertEqual([response.status_code for response in bad], [400] * len(bad))
         self.assertEqual(self.store.entries(1), [])
+
+    def add_two_goals(self):
+        for name, share in (("One", "60"), ("Two", "30")):
+            self.post(name=name, target="1000", starting="", target_date="", share=share)
+
+    def saved_amounts(self):
+        return [sum(e["amount"] for e in self.store.entries(id)) for id in (1, 2)]
+
+    def test_split_then_undo(self):
+        self.add_two_goals()
+        page = self.entry("add", "200", where="split").text
+        self.assertIn("One $120, Two $60, not assigned $20", page)
+        self.assertEqual(self.saved_amounts(), [12_000, 6_000])
+        self.post("1/entries/1/delete")  # part of a split can't be removed alone
+        self.assertEqual(self.saved_amounts(), [12_000, 6_000])
+        self.post("deposits/1/delete")
+        self.assertEqual((self.saved_amounts(), self.store.deposits()), ([0, 0], []))
+
+    def test_percentages(self):
+        self.add_two_goals()
+        over = self.post(name="Three", target="10", starting="", target_date="", share="11")
+        self.assertEqual(over.status_code, 400)
+        self.post(name="Three", target="10", starting="", target_date="", share="")
+        self.assertEqual([goal["share"] for goal in self.store.goals()], ["60", "30", "10"])
+        for bad in ("41", "x", "-1"):
+            self.assertEqual(self.post("shares", share_1="50", share_2="10", share_3=bad).status_code, 400)
+        self.post("shares", share_1="50", share_2="12.5", share_3="")
+        self.assertEqual([goal["share"] for goal in self.store.goals()], ["50", "12.5", "0"])
+
+    def test_split_needs_percentages(self):
+        self.add_two_goals()
+        self.post("shares", share_1="0", share_2="0")
+        self.assertEqual(self.entry("add", "50", where="split").status_code, 400)
+
+    def test_older_file_is_upgraded_without_losing_anything(self):
+        path = self.store.path.parent / "old.db"
+        old = sqlite3.connect(path)
+        old.executescript("""
+            CREATE TABLE savings_goals (id INTEGER PRIMARY KEY, name TEXT NOT NULL,
+                target INTEGER NOT NULL, starting INTEGER NOT NULL,
+                target_date TEXT NOT NULL, started TEXT NOT NULL);
+            CREATE TABLE savings_entries (id INTEGER PRIMARY KEY, goal_id INTEGER NOT NULL,
+                day TEXT NOT NULL, amount INTEGER NOT NULL, note TEXT NOT NULL DEFAULT '');
+            INSERT INTO savings_goals VALUES (1, 'Kept', 1000, 0, '', '2027-01-01');
+            INSERT INTO savings_entries VALUES (1, 1, '2027-01-02', 500, 'x');
+        """)
+        old.close()
+        store = Storage(path)
+        self.assertEqual((store.goals()[0]["name"], store.goals()[0]["share"]), ("Kept", "0"))
+        self.assertEqual(store.entries(1)[0]["amount"], 500)
 
     def test_bad_goals_are_refused(self):
         for change in ({"name": ""}, {"target": "0"}, {"starting": "x"}, {"target_date": "x"}):
