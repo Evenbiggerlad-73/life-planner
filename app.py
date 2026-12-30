@@ -9,12 +9,14 @@ from pathlib import Path
 
 from flask import Flask, abort, render_template, request
 
+import savings
 import transfer
 from grades import target_result
 from storage import Storage
 
 app = Flask(__name__)
 app.register_blueprint(transfer.pages)
+app.register_blueprint(savings.pages)
 
 # TRACKER_DB lets tests use a separate file instead of your real data.
 app.config["STORAGE"] = Storage(
@@ -50,7 +52,7 @@ def get_scoreboard():
 
 @app.route("/")
 def home():
-    return render_template("home.html", board=get_scoreboard())
+    return render_template("home.html", board=get_scoreboard(), goals=savings.goals_with_progress())
 
 
 def read_percent(text, label, highest, errors):

@@ -23,6 +23,21 @@ CREATE TABLE IF NOT EXISTS deadlines (
     due TEXT NOT NULL,              -- year-month-day, so sorting works
     done INTEGER NOT NULL DEFAULT 0 -- 0 = no, 1 = yes
 );
+CREATE TABLE IF NOT EXISTS savings_goals (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    target INTEGER NOT NULL,   -- all amounts are in cents
+    starting INTEGER NOT NULL,
+    target_date TEXT NOT NULL, -- empty if there isn't one
+    started TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS savings_entries (
+    id INTEGER PRIMARY KEY,
+    goal_id INTEGER NOT NULL,
+    day TEXT NOT NULL,
+    amount INTEGER NOT NULL,   -- negative when money is taken out
+    note TEXT NOT NULL DEFAULT ''
+);
 """
 
 
@@ -95,3 +110,43 @@ class Storage:
 
     def delete_deadline(self, id):
         self._change("DELETE FROM deadlines WHERE id = ?", id)
+
+    # Savings goals
+    def goals(self):
+        return self._all("SELECT * FROM savings_goals ORDER BY id")
+
+    def goal(self, id):
+        return self._one("SELECT * FROM savings_goals WHERE id = ?", id)
+
+    def add_goal(self, name, target, starting, target_date, started):
+        self._change(
+            "INSERT INTO savings_goals (name, target, starting, target_date, started)"
+            " VALUES (?, ?, ?, ?, ?)",
+            name, target, starting, target_date, started,
+        )
+
+    def update_goal(self, id, name, target, starting, target_date):
+        self._change(
+            "UPDATE savings_goals SET name = ?, target = ?, starting = ?, target_date = ?"
+            " WHERE id = ?",
+            name, target, starting, target_date, id,
+        )
+
+    def delete_goal(self, id):
+        with self.connect() as db:  # both are removed, or neither is
+            db.execute("DELETE FROM savings_entries WHERE goal_id = ?", (id,))
+            db.execute("DELETE FROM savings_goals WHERE id = ?", (id,))
+
+    def entries(self, goal_id):
+        return self._all(
+            "SELECT * FROM savings_entries WHERE goal_id = ? ORDER BY day DESC, id DESC", goal_id
+        )
+
+    def add_entry(self, goal_id, day, amount, note):
+        self._change(
+            "INSERT INTO savings_entries (goal_id, day, amount, note) VALUES (?, ?, ?, ?)",
+            goal_id, day, amount, note,
+        )
+
+    def delete_entry(self, goal_id, id):
+        self._change("DELETE FROM savings_entries WHERE goal_id = ? AND id = ?", goal_id, id)

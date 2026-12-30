@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+
+{% block title %}Edit goal{% endblock %}
+
+{% block content %}
+<h1>Edit goal</h1>
+{% if error %}<p class="errors" role="alert">{{ error }}</p>{% endif %}
+
+<form class="edit" method="post">
+  {% include "savings_fields.html" %}
+  <button>Save changes</button>
+  <a href="{{ url_for('savings.goal', id=id) }}">Cancel</a>
+</form>
+
+<form class="remove" method="post" action="{{ url_for('savings.delete_goal', id=id) }}"
+      onsubmit="return confirm('Remove this goal and its whole history? This cannot be undone.')">
+  <button class="quiet">Remove this goal</button>
+</form>
+{% endblock %}

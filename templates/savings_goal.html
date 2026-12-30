@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% set now = goal.progress %}
+
+{% block title %}{{ goal.name }}{% endblock %}
+
+{% block content %}
+<h1>{{ goal.name }}</h1>
+{% if error %}<p class="errors" role="alert">{{ error }}</p>{% endif %}
+
+<section class="scoreboard pair" aria-label="Goal summary">
+  <div class="score">
+    <h2>Saved</h2>
+    <p class="digits">{{ now.saved|money }}</p>
+    <p class="verdict">of {{ goal.target|money }}</p>
+  </div>
+  <div class="score">
+    <h2>Left to go</h2>
+    <p class="digits">{{ now.left|money }}</p>
+    <p class="verdict">{{ now.percent }}% there</p>
+  </div>
+</section>
+
+<div class="outlook">
+  {% if now.monthly %}
+  <p>To finish by {{ goal.target_date|long_date }}, put away about <strong>{{ now.monthly|money }} a month</strong>.</p>
+  {% elif now.late %}
+  <p>Your target date, {{ goal.target_date|long_date }}, is here or has passed. You can set a new one.</p>
+  {% endif %}
+  {% if now.pace == "reached" %}
+  <p><strong>You reached this goal.</strong></p>
+  {% elif now.pace == "projected" %}
+  <p>At your pace so far, you'd finish around <strong>{{ now.finish|long_date }}</strong>{% if now.on_time is not none %}, which is {{ "on time" if now.on_time else "after your target date" }}{% endif %}.</p>
+  {% elif now.pace == "too_soon" %}
+  <p>A projected finish date shows up once there are two weeks of history.</p>
+  {% elif now.pace == "not_growing" %}
+  <p>There's no projected finish date yet, because your savings haven't grown since you started.</p>
+  {% else %}
+  <p>At your pace so far, this would take more than 50 years.</p>
+  {% endif %}
+  <p><a href="{{ url_for('savings.edit_goal', id=goal.id) }}">Edit goal</a></p>
+</div>
+
+<section class="lineup">
+  <h2>Add or take out money</h2>
+  <form class="add" method="post" action="{{ url_for('savings.add_entry', id=goal.id) }}">
+    <label>Type
+      <select name="kind">
+        <option value="add">Added</option>
+        <option value="take"{% if form.kind == "take" %} selected{% endif %}>Took out</option>
+      </select>
+    </label>
+    <label>Amount ($) <input name="amount" value="{{ form.amount }}" inputmode="decimal" autocomplete="off" required></label>
+    <label>Date <input type="date" name="day" value="{{ form.day }}" max="{{ today }}" required></label>
+    <label>Note (optional) <input name="note" value="{{ form.note }}" maxlength="200" autocomplete="off"></label>
+    <button>Save</button>
+  </form>
+</section>
+
+<section class="lineup">
+  <h2>History</h2>
+  <ul class="rows">
+    {% for entry in goal.entries %}
+    <li>
+      <div class="what"><strong>{{ entry.day|long_date }}</strong>{% if entry.note %}<small>{{ entry.note }}</small>{% endif %}</div>
+      <span class="status">{{ "+" if entry.amount > 0 }}{{ entry.amount|money }}</span>
+      <form method="post" action="{{ url_for('savings.delete_entry', id=goal.id, entry_id=entry.id) }}"
+            onsubmit="return confirm('Remove this entry? This cannot be undone.')">
+        <button class="link" aria-label="Remove entry from {{ entry.day|long_date }}">Remove</button>
+      </form>
+    </li>
+    {% endfor %}
+    <li>
+      <div class="what"><strong>Starting amount</strong><small>{{ goal.started|long_date }}</small></div>
+      <span class="status">{{ goal.starting|money }}</span>
+    </li>
+  </ul>
+</section>
+{% endblock %}

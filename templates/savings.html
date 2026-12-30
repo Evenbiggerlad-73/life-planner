@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+
+{% block title %}Savings{% endblock %}
+
+{% block content %}
+<h1>Savings</h1>
+{% if error %}<p class="errors" role="alert">{{ error }}</p>{% endif %}
+
+{% if goals %}
+{% include "savings_list.html" %}
+{% else %}
+<p class="empty">No goals yet. Add one below, such as moving out.</p>
+{% endif %}
+
+<section class="lineup">
+  <h2>Add a goal</h2>
+  <form class="add" method="post">
+    {% include "savings_fields.html" %}
+    <button>Add goal</button>
+  </form>
+</section>
+{% endblock %}

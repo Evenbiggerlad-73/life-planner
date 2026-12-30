@@ -1,0 +1,13 @@
+<ul class="rows">
+  {% for goal in goals %}
+  <li>
+    <div class="what">
+      <strong>{{ goal.name }}</strong>
+      <small>{{ goal.progress.saved|money }} of {{ goal.target|money }}</small>
+      <progress max="100" value="{{ goal.progress.percent }}" aria-label="{{ goal.name }} progress"></progress>
+    </div>
+    <span class="status{% if not goal.progress.left %} is-done{% endif %}">{{ goal.progress.percent }}%</span>
+    <a href="{{ url_for('savings.goal', id=goal.id) }}" aria-label="Open {{ goal.name }}">Open</a>
+  </li>
+  {% endfor %}
+</ul>

@@ -1,0 +1,151 @@
+"""The savings pages: goals, and the money you add or take out."""
+
+from datetime import date
+
+from flask import Blueprint, abort, current_app, redirect, render_template, request, url_for
+
+from money import progress, show_money, to_cents
+
+pages = Blueprint("savings", __name__, url_prefix="/savings")
+pages.add_app_template_filter(show_money, "money")
+
+
+@pages.app_template_filter("long_date")
+def long_date(day):
+    day = date.fromisoformat(day) if isinstance(day, str) else day
+    return f"{day:%B} {day.day}, {day.year}"
+
+
+def store():
+    return current_app.config["STORAGE"]
+
+
+def with_progress(goal):
+    entries = store().entries(goal["id"])
+    goal["entries"] = entries
+    goal["progress"] = progress(
+        target=goal["target"],
+        starting=goal["starting"],
+        entries=[(date.fromisoformat(entry["day"]), entry["amount"]) for entry in entries],
+        started=date.fromisoformat(goal["started"]),
+        target_date=date.fromisoformat(goal["target_date"]) if goal["target_date"] else None,
+        today=date.today(),
+    )
+    return goal
+
+
+def goals_with_progress():
+    return [with_progress(goal) for goal in store().goals()]
+
+
+def find_goal(id):
+    return with_progress(store().goal(id) or abort(404))
+
+
+def read_goal():
+    """Return what was typed, the cleaned-up values, and any problem."""
+    form = {
+        key: request.form.get(key, "").strip()
+        for key in ("name", "target", "starting", "target_date")
+    }
+    values = {
+        "name": form["name"],
+        "target": to_cents(form["target"]),
+        "starting": to_cents(form["starting"] or "0"),
+        "target_date": form["target_date"],
+    }
+    if not values["name"]:
+        return form, values, "Enter a name for the goal."
+    if not values["target"]:
+        return form, values, "Enter a goal amount above zero, like 5000."
+    if values["starting"] is None:
+        return form, values, "Enter what you've already saved as an amount, like 250."
+    if form["target_date"]:
+        try:
+            values["target_date"] = date.fromisoformat(form["target_date"]).isoformat()
+        except ValueError:
+            return form, values, "Choose a valid target date, or leave it blank."
+    return form, values, None
+
+
+@pages.get("/")
+def overview():
+    return render_template("savings.html", goals=goals_with_progress(), form={}, error=None)
+
+
+@pages.post("/")
+def add_goal():
+    form, values, error = read_goal()
+    if error:
+        page = render_template(
+            "savings.html", goals=goals_with_progress(), form=form, error=error
+        )
+        return page, 400
+    store().add_goal(**values, started=date.today().isoformat())
+    return redirect(url_for(".overview"))
+
+
+def show_goal(goal, form=None, error=None):
+    today = date.today().isoformat()
+    page = render_template(
+        "savings_goal.html", goal=goal, form=form or {"day": today}, today=today, error=error
+    )
+    return page, 400 if error else 200
+
+
+@pages.get("/<int:id>")
+def goal(id):
+    return show_goal(find_goal(id))
+
+
+@pages.post("/<int:id>/entries")
+def add_entry(id):
+    goal = find_goal(id)
+    form = {key: request.form.get(key, "").strip() for key in ("kind", "amount", "day", "note")}
+    amount = to_cents(form["amount"])
+    try:
+        day = date.fromisoformat(form["day"])
+    except ValueError:
+        return show_goal(goal, form, "Choose a date.")
+    if not amount:
+        return show_goal(goal, form, "Enter an amount above zero, like 50 or 50.25.")
+    if form["kind"] not in ("add", "take"):
+        return show_goal(goal, form, "Choose whether you added or took out money.")
+    if day > date.today():
+        return show_goal(goal, form, "The date can't be in the future.")
+    if form["kind"] == "take":
+        if amount > goal["progress"]["saved"]:
+            return show_goal(goal, form, "That's more than you have saved for this goal.")
+        amount = -amount
+    store().add_entry(id, day.isoformat(), amount, form["note"])
+    return redirect(url_for(".goal", id=id))
+
+
+@pages.post("/<int:id>/entries/<int:entry_id>/delete")
+def delete_entry(id, entry_id):
+    store().delete_entry(id, entry_id)
+    return redirect(url_for(".goal", id=id))
+
+
+@pages.route("/<int:id>/edit", methods=["GET", "POST"])
+def edit_goal(id):
+    goal, error = find_goal(id), None
+    form = {
+        "name": goal["name"],
+        "target": show_money(goal["target"]),
+        "starting": show_money(goal["starting"]),
+        "target_date": goal["target_date"],
+    }
+    if request.method == "POST":
+        form, values, error = read_goal()
+        if not error:
+            store().update_goal(id, **values)
+            return redirect(url_for(".goal", id=id))
+    page = render_template("savings_edit.html", id=id, form=form, error=error)
+    return page, 400 if error else 200
+
+
+@pages.post("/<int:id>/delete")
+def delete_goal(id):
+    store().delete_goal(id)
+    return redirect(url_for(".overview"))

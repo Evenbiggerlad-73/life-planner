@@ -39,4 +39,11 @@
   <p class="empty">No courses yet. We'll build this part once you have your course outlines. Until then, you can try the <a href="{{ url_for('target') }}">target grade calculator</a>.</p>
   {% endif %}
 </section>
+
+{% if goals %}
+<section class="lineup">
+  <h2>Savings</h2>
+  {% include "savings_list.html" %}
+</section>
+{% endif %}
 {% endblock %}

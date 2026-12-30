@@ -3,17 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Grade tracker{% endblock %}</title>
+  <title>{% block title %}Life planner{% endblock %}</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
   <header class="top">
-    <a class="brand" href="{{ url_for('home') }}">Grade tracker</a>
+    <a class="brand" href="{{ url_for('home') }}">Life planner</a>
     <nav aria-label="Main">
       <a href="{{ url_for('home') }}"{% if request.endpoint == 'home' %} aria-current="page"{% endif %}>Scoreboard</a>
       <a href="{{ url_for('target') }}"{% if request.endpoint == 'target' %} aria-current="page"{% endif %}>Target grade</a>
       <a href="{{ url_for('transfer.checklist') }}"{% if request.blueprint == 'transfer' %} aria-current="page"{% endif %}>Transfer</a>
+      <a href="{{ url_for('savings.overview') }}"{% if request.blueprint == 'savings' %} aria-current="page"{% endif %}>Savings</a>
     </nav>
   </header>
   <main>
