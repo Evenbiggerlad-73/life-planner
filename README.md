@@ -1,0 +1,26 @@
+# Life planner
+
+A personal dashboard for school and goals. It runs on your own Windows PC and
+keeps your data there, in `data/tracker.db`, which is not stored in Git.
+
+- **Today**: tasks with start-by dates, events and Google Calendar
+- **Scoreboard**: courses, marks, targets and term GPA
+- **Target grade**: a quick calculator
+- **Transfer**: required courses and deadlines
+- **Savings**: goals, progress and projected finish dates
+
+## Use it
+
+You need Python 3.13 from python.org or the Microsoft Store.
+
+- On your PC: double-click `start.bat`, then open http://localhost:5000
+- On your phone: double-click `start-phone.bat` and follow the window. Your phone
+  has to be on the same Wi-Fi. Only use this on a network you trust, because the
+  connection isn't encrypted.
+
+To back up your data, close the app and copy the `data` folder somewhere safe.
+It can include your private calendar link, so don't share it.
+
+## Run the tests
+
+    .venv\Scripts\python.exe -m unittest

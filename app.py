@@ -10,6 +10,7 @@ from pathlib import Path
 from flask import Flask, abort, render_template, request
 
 import courses
+import phone
 import savings
 import today
 import transfer
@@ -21,6 +22,7 @@ app.register_blueprint(transfer.pages)
 app.register_blueprint(savings.pages)
 app.register_blueprint(today.pages)
 app.register_blueprint(courses.pages)
+app.register_blueprint(phone.pages)
 
 # TRACKER_DB lets tests use a separate file instead of your real data.
 app.config["STORAGE"] = Storage(
