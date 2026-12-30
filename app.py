@@ -4,8 +4,12 @@ Start it by double-clicking start.bat, then open http://localhost:5000
 """
 
 import os
+import sys
+import threading
+import webbrowser
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
+from urllib.request import urlopen
 
 from flask import Flask, abort, render_template, request
 
@@ -81,6 +85,25 @@ def target():
     return render_template("target.html", form=form, errors=errors, result=result)
 
 
+ADDRESS = "http://localhost:5000"
+
+
+def already_running():
+    """Check whether the app is open from an earlier double-click."""
+    try:
+        with urlopen(ADDRESS, timeout=3) as response:
+            return b"Life planner" in response.read()
+    except OSError:
+        return False
+
+
 if __name__ == "__main__":
+    open_browser = "--open" in sys.argv  # start.bat asks for this
+    if open_browser and already_running():
+        webbrowser.open(ADDRESS)
+        sys.exit()
+    if open_browser:
+        # Wait a moment so the app is ready when the page loads.
+        threading.Timer(1.5, webbrowser.open, [ADDRESS]).start()
     # 127.0.0.1 means only this PC can open the app.
     app.run(host="127.0.0.1", port=5000)

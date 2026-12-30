@@ -14,7 +14,8 @@ keeps your data there, in `data/tracker.db`, which is not stored in Git.
 
 You need Python 3.13 from python.org or the Microsoft Store.
 
-- On your PC: double-click `start.bat`, then open http://localhost:5000
+- On your PC: double-click `start.bat`. It opens in your browser at
+  http://localhost:5000. Close the small window to stop it.
 - On your phone: double-click `start-phone.bat` and follow the window. Your phone
   has to be on the same Wi-Fi. Only use this on a network you trust, because the
   connection isn't encrypted.

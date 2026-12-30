@@ -9,9 +9,11 @@ py -m pip --python .venv\Scripts\python.exe install --no-compile -r requirements
 if errorlevel 1 goto failed
 :run
 echo.
-echo Open http://localhost:5000 in your browser.
-echo Close this window to stop the app.
+echo Life planner is opening in your browser.
+echo Keep this window open while you use it. Close it to stop the app.
 echo.
-.venv\Scripts\python.exe app.py
+.venv\Scripts\python.exe app.py --open
+if errorlevel 1 goto failed
+exit /b
 :failed
 pause
