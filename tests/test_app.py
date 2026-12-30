@@ -4,10 +4,12 @@ import unittest
 from unittest.mock import patch
 
 import app as tracker
+from tests.helpers import use_temporary_data
 
 
 class HomePageTests(unittest.TestCase):
     def setUp(self):
+        use_temporary_data(self)
         self.client = tracker.app.test_client()
 
     def test_empty_scoreboard_shows_dashes(self):
@@ -33,6 +35,7 @@ class HomePageTests(unittest.TestCase):
 
 class TargetPageTests(unittest.TestCase):
     def setUp(self):
+        use_temporary_data(self)
         self.client = tracker.app.test_client()
 
     def submit(self, marked, current, target):

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block title %}Edit {{ kind }}{% endblock %}
+
+{% block content %}
+<h1>Edit {{ kind }}</h1>
+{% if error %}<p class="errors" role="alert">{{ error }}</p>{% endif %}
+
+<form class="edit" method="post">
+  <label>Name <input name="name" value="{{ item.name }}" maxlength="100" autocomplete="off" required></label>
+  {% if kind == "course" %}
+  <label>Note (optional) <input name="note" value="{{ item.note }}" maxlength="300" autocomplete="off"></label>
+  <label>Status
+    <select name="status">
+      {% for status in statuses %}<option{% if status == item.status %} selected{% endif %}>{{ status }}</option>{% endfor %}
+    </select>
+  </label>
+  {% else %}
+  <label>Date <input type="date" name="due" value="{{ item.due }}" required></label>
+  <label class="check"><input type="checkbox" name="done"{% if item.done %} checked{% endif %}> Done</label>
+  {% endif %}
+  <button>Save changes</button>
+  <a href="{{ url_for('transfer.checklist') }}">Cancel</a>
+</form>
+
+<form class="remove" method="post" action="{{ url_for('transfer.delete_' ~ kind, id=id) }}"
+      onsubmit="return confirm('Remove this {{ kind }}? This cannot be undone.')">
+  <button class="quiet">Remove this {{ kind }}</button>
+</form>
+{% endblock %}

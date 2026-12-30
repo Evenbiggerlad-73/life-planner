@@ -13,6 +13,7 @@
     <nav aria-label="Main">
       <a href="{{ url_for('home') }}"{% if request.endpoint == 'home' %} aria-current="page"{% endif %}>Scoreboard</a>
       <a href="{{ url_for('target') }}"{% if request.endpoint == 'target' %} aria-current="page"{% endif %}>Target grade</a>
+      <a href="{{ url_for('transfer.checklist') }}"{% if request.blueprint == 'transfer' %} aria-current="page"{% endif %}>Transfer</a>
     </nav>
   </header>
   <main>

@@ -3,25 +3,47 @@
 Start it by double-clicking start.bat, then open http://localhost:5000
 """
 
+import os
 from decimal import Decimal, InvalidOperation
+from pathlib import Path
 
-from flask import Flask, render_template, request
+from flask import Flask, abort, render_template, request
 
+import transfer
 from grades import target_result
+from storage import Storage
 
 app = Flask(__name__)
+app.register_blueprint(transfer.pages)
+
+# TRACKER_DB lets tests use a separate file instead of your real data.
+app.config["STORAGE"] = Storage(
+    os.environ.get("TRACKER_DB") or Path(__file__).parent / "data" / "tracker.db"
+)
+
+# Only answer to this PC's own addresses.
+app.config["TRUSTED_HOSTS"] = ["localhost", "127.0.0.1"]
+
+
+@app.before_request
+def block_other_websites():
+    """Stop other websites open in your browser from changing your data."""
+    origin = request.headers.get("Origin")
+    if request.method == "POST" and origin and origin != request.host_url.rstrip("/"):
+        abort(403)
 
 
 def get_scoreboard():
     """Return the numbers shown on the home page.
 
     None means "nothing to show yet", which the page displays as dashes.
-    Step 2 will fill this in from your saved courses.
+    Step 2 will fill in the rest from your saved courses.
     """
+    upcoming = transfer.next_deadline(transfer.deadlines_with_countdowns())
     return {
         "gpa": None,
         "graded_percent": None,
-        "next_deadline_days": None,
+        "next_deadline_days": upcoming["days"] if upcoming else None,
         "courses": [],
     }
 
