@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+
+{% block title %}Target grade{% endblock %}
+
+{% block content %}
+<h1>Target grade</h1>
+<p class="intro">See what you need to average on the rest of a course to finish with the grade you want.</p>
+
+{% if errors %}
+<ul class="errors" role="alert">
+  {% for error in errors %}<li>{{ error }}</li>{% endfor %}
+</ul>
+{% endif %}
+
+<div class="calculator">
+  <form method="post">
+    <label>Course marked so far (%)
+      <small>Add up the weights of everything you have marks for.</small>
+      <input name="marked" value="{{ form.marked }}" inputmode="decimal" autocomplete="off" required>
+    </label>
+    <label>Your average so far (%)
+      <small>Your average on that marked work. Leave it blank if nothing is marked.</small>
+      <input name="current" value="{{ form.current }}" inputmode="decimal" autocomplete="off">
+    </label>
+    <label>Final grade you want (%)
+      <input name="target" value="{{ form.target }}" inputmode="decimal" autocomplete="off" required>
+    </label>
+    <button>Calculate</button>
+  </form>
+
+  <section class="scoreboard result" aria-label="Result">
+    <div class="score main-score">
+      <h2>You need to average</h2>
+      {% if not result %}
+      <p class="digits">--</p>
+      {% elif result.status == "possible" %}
+      <p class="digits">{{ result.needed }}%</p>
+      <p class="verdict">on the remaining {{ result.remaining }}% of the course.</p>
+      {% elif result.status == "locked_in" %}
+      <p class="digits words">Locked in</p>
+      <p class="verdict">You reach your target even with zeros on everything left.</p>
+      {% elif result.status == "out_of_reach" %}
+      <p class="digits words">Out of reach</p>
+      <p class="verdict">Even 100% on everything left falls short, unless there are bonus marks.</p>
+      {% elif result.status == "finished_hit" %}
+      <p class="digits words">Target hit</p>
+      <p class="verdict">Everything is marked, and you made it.</p>
+      {% else %}
+      <p class="digits words">Missed it</p>
+      <p class="verdict">Everything is marked, and the final grade is below your target.</p>
+      {% endif %}
+    </div>
+    <div class="score">
+      <h2>Final with 0% on the rest</h2>
+      <p class="digits">{% if result %}{{ result.lowest }}%{% else %}--{% endif %}</p>
+    </div>
+    <div class="score">
+      <h2>Final with 100% on the rest</h2>
+      <p class="digits">{% if result %}{{ result.highest }}%{% else %}--{% endif %}</p>
+    </div>
+  </section>
+</div>
+{% endblock %}
