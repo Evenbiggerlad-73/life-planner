@@ -19,7 +19,7 @@ class TodayTests(unittest.TestCase):
         self.hours("18:00", "20:00")
 
     def post(self, path, **data):
-        return self.client.post(f"/today/{path}", data=data, follow_redirects=True)
+        return self.client.post(f"/planner/{path}", data=data, follow_redirects=True)
 
     def hours(self, start, end):
         return self.post(
@@ -57,12 +57,13 @@ class TodayTests(unittest.TestCase):
         self.add_task()
         self.post("tasks/1", name="A", kind="Lab", due=in_days(10), estimate="2", spent="3.5", done="on")
         self.assertEqual(self.store.tasks(), [])
-        self.assertIn("Lab 3 h 30 min", self.add_task(estimate="").text)
+        self.add_task(estimate="")
+        self.assertIn("Lab 3 h 30 min", self.client.get("/planner/").text)
         self.assertEqual(self.store.tasks()[0]["estimate"], 210)
 
     def test_no_study_hours_does_not_crash(self):
         self.hours("", "")
-        self.assertIn("No free time", self.add_task().text)
+        self.assertIn("more than your free time allows", self.add_task().text)
 
     def test_overdue_task(self):
         self.assertIn("Overdue", self.add_task(due=-2).text)
@@ -87,10 +88,10 @@ class TodayTests(unittest.TestCase):
     def test_pages_open(self):
         self.add_task()
         self.add_event(0, "", "")
-        self.assertIn("No set time", self.client.get("/today/").text)
+        self.assertIn("No set time", self.client.get("/planner/").text)
         for path in ("tasks/1", "events/1", "hours"):
-            self.assertEqual(self.client.get(f"/today/{path}").status_code, 200)
-        self.assertEqual(self.client.get("/today/tasks/99").status_code, 404)
+            self.assertEqual(self.client.get(f"/planner/{path}").status_code, 200)
+        self.assertEqual(self.client.get("/planner/tasks/99").status_code, 404)
 
 
 if __name__ == "__main__":

@@ -27,7 +27,7 @@
   <label>Ends <input type="time" name="finish" value="{{ form.finish }}"></label>
   {% endif %}
   <button>Save changes</button>
-  <a href="{{ url_for('today.overview') }}">Cancel</a>
+  <a href="{{ url_for('home') }}">Cancel</a>
 </form>
 
 <form class="remove" method="post" action="{{ url_for('today.delete_' ~ kind, id=id) }}"

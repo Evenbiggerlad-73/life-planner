@@ -15,7 +15,7 @@
     <textarea name="cutoffs">{{ form.cutoffs }}</textarea>
   </label>
   <button>{{ "Save changes" if id else "Add course" }}</button>
-  <a href="{{ url_for('courses.course', id=id) if id else url_for('home') }}">Cancel</a>
+  <a href="{{ url_for('courses.course', id=id) if id else url_for('courses.overview') }}">Cancel</a>
 </form>
 
 {% if id %}

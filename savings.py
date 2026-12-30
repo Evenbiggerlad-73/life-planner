@@ -38,6 +38,24 @@ def goals_with_progress():
     return [with_progress(goal) for goal in store().goals()]
 
 
+def savings_total():
+    """Saved so far and left to go, across every goal. None if there are no goals."""
+    goals = goals_with_progress()
+    if not goals:
+        return None
+    return {
+        "saved": sum(goal["progress"]["saved"] for goal in goals),
+        "left": sum(goal["progress"]["left"] for goal in goals),
+        "goals": goals,
+    }
+
+
+@pages.app_template_filter("whole_dollars")
+def whole_dollars(cents, up=False):
+    """Drop the cents to save space: down for money saved, up for money left."""
+    return show_money((-(-cents // 100) if up else cents // 100) * 100)
+
+
 def find_goal(id):
     return with_progress(store().goal(id) or abort(404))
 

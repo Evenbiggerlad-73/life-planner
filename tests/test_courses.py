@@ -58,7 +58,7 @@ class CoursePageTests(unittest.TestCase):
         self.assertIn("70.0%", page)
         self.assertIn("not 100%", page)
         self.assertIn("<strong>95.0%</strong>", self.add_item("40", "").text)
-        self.assertIn("no GPA points for B", self.client.get("/").text)
+        self.assertIn("no GPA points for B", self.client.get("/courses/").text)
         self.assertIn("3.00", self.post("points", points="A 4\nB 3\nF 0").text)
 
     def test_each_course_uses_its_own_cutoffs(self):
@@ -80,7 +80,7 @@ class CoursePageTests(unittest.TestCase):
         self.add_course(target="80")
         self.add_item("80", "70")
         self.assertIn("110%, not 100%", self.add_item("30", "70").text)
-        self.assertEqual(self.client.get("/").status_code, 200)
+        self.assertEqual(self.client.get("/courses/").status_code, 200)
 
     def test_editing_and_removing(self):
         self.add_course()

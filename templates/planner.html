@@ -1,27 +1,13 @@
 {% extends "base.html" %}
 
-{% macro when(event) %}{% if event.start and event.start == event.finish %}{{ event.start }}{% elif event.start %}{{ event.start }} to {{ event.finish }}{% else %}No set time{% endif %}{% endmacro %}
+{% macro when(event) %}{% if event.start %}{{ event.start }} to {{ event.finish }}{% else %}No set time{% endif %}{% endmacro %}
 {% macro edit(kind, item) %}<a href="{{ url_for('today.edit_' ~ kind, id=item.id) }}" aria-label="Edit {{ item.name }}">Edit</a>{% endmacro %}
 
-{% macro edit_event(event) %}{% if event.id %}{{ edit("event", event) }}{% else %}<small>Google</small>{% endif %}{% endmacro %}
-
-{% block title %}Today{% endblock %}
+{% block title %}Planner{% endblock %}
 
 {% block content %}
-<h1>Today</h1>
-<p class="date">{{ today|long_date }}</p>
+<h1>Planner</h1>
 {% if error %}<p class="errors" role="alert">{{ error }}</p>{% endif %}
-
-<section class="scoreboard pair" aria-label="Today's summary">
-  <div class="score">
-    <h2>Study time free</h2>
-    <p class="digits">{{ free|duration }}</p>
-  </div>
-  <div class="score">
-    <h2>Needed today</h2>
-    <p class="digits">{{ planned|duration }}</p>
-  </div>
-</section>
 <p class="hint">
   Study hours: weekdays {{ hours.weekday_start ~ " to " ~ hours.weekday_end if hours.weekday_start else "none" }},
   weekends {{ hours.weekend_start ~ " to " ~ hours.weekend_end if hours.weekend_start else "none" }}.
@@ -38,39 +24,6 @@
   {% endif %}
 </div>
 
-<section class="lineup">
-  <h2>On today</h2>
-  {% if now or events_today or deadlines %}
-  <ul class="rows">
-    {% for item in deadlines %}
-    <li>
-      <div class="what"><strong>{{ item.name }}</strong><small>Transfer deadline</small></div>
-      <span class="status is-urgent">Today</span>
-      <a href="{{ url_for('transfer.checklist') }}">Open</a>
-    </li>
-    {% endfor %}
-    {% for event in events_today %}
-    <li>
-      <div class="what"><strong>{{ event.name }}</strong><small>Event</small></div>
-      <span class="status">{{ when(event) }}</span>
-      {{ edit_event(event) }}
-    </li>
-    {% endfor %}
-    {% for task in now %}
-    <li>
-      <div class="what">
-        <strong>{{ task.name }}</strong>
-        <small>{{ "Was due" if task.overdue else "Due" }} {{ task.due|long_date }}{% if task.plan.short %}. {{ task.plan.short|duration }} more than your free time allows.{% endif %}</small>
-      </div>
-      <span class="status{% if task.plan.short or task.overdue %} is-urgent{% endif %}">{{ task.plan.today|duration if task.plan.today else "No free time" }}</span>
-      {{ edit("task", task) }}
-    </li>
-    {% endfor %}
-  </ul>
-  {% else %}
-  <p class="empty">Nothing has to happen today.</p>
-  {% endif %}
-</section>
 
 <section class="lineup">
   <h2>Tasks</h2>
@@ -80,7 +33,7 @@
     <li>
       <div class="what">
         <strong>{{ task.name }}</strong>
-        <small>{{ task.kind }}, due {{ task.due|long_date }}, about {{ task.left|duration }} left</small>
+        <small>{{ task.kind }}, due {{ task.due|long_date }}, about {{ task.left|duration }} left{% if task.plan.short %}. {{ task.plan.short|duration }} more than your free time allows.{% endif %}</small>
       </div>
       <span class="status{% if task.overdue or task.plan.short %} is-urgent{% endif %}">
         {%- if task.overdue %}Overdue{% elif task.start_now %}Start today{% else %}Start by {{ task.plan.start.strftime("%b") }} {{ task.plan.start.day }}{% endif -%}
@@ -127,19 +80,19 @@
 </section>
 
 <section class="lineup">
-  <h2>Events in the next two weeks</h2>
-  {% if events_soon %}
+  <h2>Events you added</h2>
+  {% if events %}
   <ul class="rows">
-    {% for event in events_soon %}
+    {% for event in events %}
     <li>
       <div class="what"><strong>{{ event.name }}</strong><small>{{ event.day|long_date }}</small></div>
       <span class="status">{{ when(event) }}</span>
-      {{ edit_event(event) }}
+      {{ edit("event", event) }}
     </li>
     {% endfor %}
   </ul>
   {% else %}
-  <p class="empty">None added. Events during your study hours move your start-by dates earlier.</p>
+  <p class="empty">None added. Google Calendar events show on Home. Events during your study hours move your start-by dates earlier.</p>
   {% endif %}
 
   <form class="add" method="post" action="{{ url_for('today.add_event') }}">

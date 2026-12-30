@@ -4,6 +4,7 @@ from decimal import Decimal
 
 from flask import Blueprint, abort, current_app, redirect, render_template, request, url_for
 
+import transfer
 from grades import (
     letter_for, read_mark, read_number, read_scale, round_down, standing, target_result, term_gpa,
 )
@@ -124,6 +125,14 @@ def show_course(id, form=None, error=None):
     return page, 400 if error else 200
 
 
+@pages.get("/")
+def overview():
+    upcoming = transfer.next_deadline(transfer.deadlines_with_countdowns())
+    return render_template(
+        "courses.html", board=term_summary(), days=upcoming["days"] if upcoming else None
+    )
+
+
 @pages.route("/new", methods=["GET", "POST"])
 def new_course():
     form, error = {}, None
@@ -155,7 +164,7 @@ def edit_course(id):
 @pages.post("/<int:id>/delete")
 def delete_course(id):
     store().delete_term_course(id)
-    return redirect(url_for("home"))
+    return redirect(url_for("courses.overview"))
 
 
 @pages.post("/<int:id>/items")
@@ -195,6 +204,6 @@ def edit_points():
             error = "Write each letter on its own line with its points, with no letter repeated."
         else:
             store().save_settings({"gpa_points": points})
-            return redirect(url_for("home"))
+            return redirect(url_for("courses.overview"))
     page = render_template("gpa_points.html", points=points, error=error)
     return page, 400 if error else 200

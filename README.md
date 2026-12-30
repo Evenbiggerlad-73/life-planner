@@ -3,8 +3,9 @@
 A personal dashboard for school and goals. It runs on your own Windows PC and
 keeps your data there, in `data/tracker.db`, which is not stored in Git.
 
-- **Today**: tasks with start-by dates, events and Google Calendar
-- **Scoreboard**: courses, marks, targets and term GPA
+- **Home**: GPA, savings, what to work on and your next 10 calendar events
+- **Planner**: add and edit tasks and events, study hours, Google Calendar
+- **Courses**: marks, targets and term GPA
 - **Target grade**: a quick calculator
 - **Transfer**: required courses and deadlines
 - **Savings**: goals, progress and projected finish dates

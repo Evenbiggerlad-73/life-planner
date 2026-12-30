@@ -1,52 +1,88 @@
 {% extends "base.html" %}
 
-{% block content %}
-<h1>This term</h1>
+{% block title %}Home{% endblock %}
 
-<section class="scoreboard" aria-label="Term summary">
+{% block content %}
+<div class="heading">
+  <div>
+    <h1>Home</h1>
+    <p class="date">{{ today|long_date }}</p>
+  </div>
+  <a class="button" href="{{ url_for('today.planner') }}">Add task or event</a>
+</div>
+
+<section class="scoreboard" aria-label="Summary">
   <div class="score">
-    <h2>Marked so far</h2>
-    <p class="digits">{% if board.graded_percent is none %}--{% else %}{{ board.graded_percent }}%{% endif %}</p>
+    <h2>Saved</h2>
+    <p class="digits">{{ savings.saved|whole_dollars if savings else "--" }}</p>
   </div>
   <div class="score main-score">
     <h2>Term GPA</h2>
-    <p class="digits">{% if board.gpa is none %}-.--{% else %}{{ "%.2f"|format(board.gpa) }}{% endif %}</p>
+    <p class="digits">{% if gpa is none %}-.--{% else %}{{ "%.2f"|format(gpa) }}{% endif %}</p>
   </div>
   <div class="score">
-    <h2>Days to deadline</h2>
-    <p class="digits">{% if board.next_deadline_days is none %}--{% else %}{{ board.next_deadline_days }}{% endif %}</p>
+    <h2>Left to reach goal</h2>
+    <p class="digits">{{ savings.left|whole_dollars(up=True) if savings else "--" }}</p>
   </div>
 </section>
-
-{% if board.left_out %}
-<p class="hint">Not in your GPA yet: {% for name, reason in board.left_out %}{{ name }} ({{ reason }}){{ ", " if not loop.last }}{% endfor %}.</p>
+{% if not savings %}
+<p class="hint"><a href="{{ url_for('savings.overview') }}">Add a savings goal</a> to see your progress here.</p>
+{% elif savings.goals|length > 1 %}
+<p class="hint">Savings are totals across {{ savings.goals|length }} goals. <a href="{{ url_for('savings.overview') }}">See each one</a></p>
 {% endif %}
 
 <section class="lineup">
-  <h2>Courses</h2>
-  {% if board.courses %}
+  <h2>To do</h2>
+  {% if tasks or deadlines %}
+  <p class="hint">Today you have {{ free|duration }} free to study and need {{ needed|duration }}.</p>
   <ul class="rows">
-    {% for course in board.courses %}
+    {% for item in deadlines %}
     <li>
-      <div class="what"><strong>{{ course.name }}</strong><small>{{ course.graded_percent }}% marked</small></div>
-      <span class="status">{% if course.grade is none %}--{% else %}{{ course.grade }}%{% if course.letter %} {{ course.letter }}{% endif %}{% endif %}</span>
-      <a href="{{ url_for('courses.course', id=course.id) }}" aria-label="Open {{ course.name }}">Open</a>
+      <div class="what"><strong>{{ item.name }}</strong><small>Transfer deadline</small></div>
+      <span class="status is-urgent">Due today</span>
+      <a href="{{ url_for('transfer.checklist') }}">Open</a>
+    </li>
+    {% endfor %}
+    {% for task in tasks %}
+    <li>
+      <div class="what">
+        <strong>{{ task.name }}</strong>
+        <small>Due {{ task.due|long_date }}, about {{ task.left|duration }} left{% if task.plan.short %}. {{ task.plan.short|duration }} more than your free time allows.{% endif %}</small>
+      </div>
+      <span class="status{% if task.overdue or task.plan.short %} is-urgent{% endif %}">
+        {%- if task.overdue %}Overdue{% elif task.start_now %}Start today{% else %}Start by {{ task.plan.start.strftime("%b") }} {{ task.plan.start.day }}{% endif -%}
+      </span>
+      <a href="{{ url_for('today.edit_task', id=task.id) }}" aria-label="Edit {{ task.name }}">Edit</a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% if task_count > tasks|length %}<p class="hint"><a href="{{ url_for('today.planner') }}">See all {{ task_count }} tasks</a></p>{% endif %}
+  {% else %}
+  <p class="empty">Nothing to do yet.</p>
+  {% endif %}
+  {% if assignments %}
+  <p class="hint">Your calendar has {{ assignments|length }} assignment{{ "s" if assignments|length > 1 }} to set up. <a href="{{ url_for('today.planner') }}">Set up in Planner</a></p>
+  {% endif %}
+</section>
+
+<section class="lineup">
+  <h2>Next on your calendar</h2>
+  {% if events %}
+  <ul class="rows two">
+    {% for event in events %}
+    <li>
+      <div class="what"><strong>{{ event.name }}</strong><small>{{ event.day_name }}</small></div>
+      <span class="status">{% if event.start and event.start != event.finish %}{{ event.start }} to {{ event.finish }}{% else %}{{ event.start }}{% endif %}</span>
     </li>
     {% endfor %}
   </ul>
   {% else %}
-  <p class="empty">No courses yet. Add one when you have its course outline.</p>
+  <p class="empty">Nothing coming up.</p>
   {% endif %}
-  <p class="actions">
-    <a href="{{ url_for('courses.new_course') }}">Add a course</a>
-    <a href="{{ url_for('courses.edit_points') }}">GPA points</a>
-  </p>
+  {% if calendar.error %}
+  <p class="hint"><strong>Calendar not updated.</strong> {{ calendar.error }}</p>
+  {% elif not calendar.connected %}
+  <p class="hint"><a href="{{ url_for('today.edit_calendar') }}">Connect Google Calendar</a> to bring your events in.</p>
+  {% endif %}
 </section>
-
-{% if goals %}
-<section class="lineup">
-  <h2>Savings</h2>
-  {% include "savings_list.html" %}
-</section>
-{% endif %}
 {% endblock %}

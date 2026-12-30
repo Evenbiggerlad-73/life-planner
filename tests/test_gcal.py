@@ -72,38 +72,40 @@ class CalendarPageTests(unittest.TestCase):
         self.store = use_temporary_data(self)
         self.client = tracker.app.test_client()
         hours = {"weekday_start": "18:00", "weekday_end": "20:00", "weekend_start": "18:00", "weekend_end": "20:00"}
-        self.client.post("/today/hours", data=hours)
+        self.client.post("/planner/hours", data=hours)
 
     def connect(self, *events):
         with patch.object(gcal, "download", return_value=calendar(*events)):
-            return self.client.post("/today/calendar", data={"link": LINK}, follow_redirects=True).text
+            return self.client.post("/planner/calendar", data={"link": LINK}, follow_redirects=True).text
 
     def test_events_change_the_plan_and_the_link_stays_hidden(self):
         day = date.today() + timedelta(days=9)
         due = (date.today() + timedelta(days=10)).isoformat()
-        self.client.post("/today/tasks", data={"name": "A", "kind": "Lab", "due": due, "estimate": "2"})
+        self.client.post("/planner/tasks", data={"name": "A", "kind": "Lab", "due": due, "estimate": "2"})
         page = self.connect(["SUMMARY:Game", f"DTSTART:{day:%Y%m%d}T180000", f"DTEND:{day:%Y%m%d}T200000"])
         start = date.today() + timedelta(days=8)
         self.assertIn(f"Start by {start:%b} {start.day}<", page)
         self.assertIn("Game", page)
-        for path in ("/today/", "/today/calendar"):
+        for path in ("/", "/planner/calendar"):
             self.assertNotIn("private-x", self.client.get(path).text)
 
     def test_assignment_can_be_set_up_once(self):
         day = date.today() + timedelta(days=5)
         page = self.connect(["SUMMARY:DUE: Lab 3", f"DTSTART;VALUE=DATE:{day:%Y%m%d}"])
-        self.assertIn("Found in your calendar", page)
+        self.assertIn("1 assignment", page)
+        self.assertIn("Found in your calendar", self.client.get("/planner/").text)
         data = {"name": "Lab 3", "due": day.isoformat()}
-        self.assertIn('value="Lab 3" maxlength', self.client.post("/today/assignment", data=data).text)
-        page = self.client.post("/today/tasks", data=data | {"kind": "Lab", "estimate": "1"}, follow_redirects=True).text
+        self.assertIn('value="Lab 3" maxlength', self.client.post("/planner/assignment", data=data).text)
+        page = self.client.post("/planner/tasks", data=data | {"kind": "Lab", "estimate": "1"}, follow_redirects=True).text
+        page = self.client.get("/planner/").text
         self.assertNotIn("Found in your calendar", page)
 
     def test_failed_refresh_keeps_the_old_events(self):
         day = date.today() + timedelta(days=2)
         self.connect(["SUMMARY:Game", f"DTSTART;VALUE=DATE:{day:%Y%m%d}"])
         with patch.object(gcal, "download", side_effect=gcal.CalendarError("Couldn't reach Google.")) as download:
-            page = self.client.post("/today/calendar/refresh", follow_redirects=True).text
-            self.client.get("/today/")
+            page = self.client.post("/planner/calendar/refresh", follow_redirects=True).text
+            self.client.get("/")
         self.assertEqual(download.call_count, 1)  # it waits before trying again
         self.assertIn("Calendar not updated", page)
         self.assertIn("Game", page)
@@ -111,12 +113,12 @@ class CalendarPageTests(unittest.TestCase):
     def test_disconnecting_clears_everything(self):
         day = date.today() + timedelta(days=2)
         self.connect(["SUMMARY:Game", f"DTSTART;VALUE=DATE:{day:%Y%m%d}"])
-        page = self.client.post("/today/calendar/disconnect", follow_redirects=True).text
+        page = self.client.post("/planner/calendar/disconnect", follow_redirects=True).text
         self.assertNotIn("Game", page)
         self.assertEqual(self.store.settings()["calendar_link"], "")
 
     def test_bad_link_is_not_saved(self):
-        response = self.client.post("/today/calendar", data={"link": "https://example.com/a.ics"})
+        response = self.client.post("/planner/calendar", data={"link": "https://example.com/a.ics"})
         self.assertEqual(response.status_code, 400)
         self.assertNotIn("calendar_link", self.store.settings())
 

@@ -41,21 +41,9 @@ def block_other_websites():
         abort(403)
 
 
-def get_scoreboard():
-    """Return the numbers shown on the home page.
-
-    None means "nothing to show yet", which the page displays as dashes.
-    """
-    upcoming = transfer.next_deadline(transfer.deadlines_with_countdowns())
-    return {
-        **courses.term_summary(),
-        "next_deadline_days": upcoming["days"] if upcoming else None,
-    }
-
-
 @app.route("/")
 def home():
-    return render_template("home.html", board=get_scoreboard(), goals=savings.goals_with_progress())
+    return today.show_home()
 
 
 def read_percent(text, label, highest, errors):

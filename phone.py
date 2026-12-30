@@ -45,7 +45,7 @@ def sign_in():
         elif secrets.compare_digest(request.form.get("code", "").strip().encode(), code.encode()):
             config["PHONE_TRIES"] = 0
             session["signed_in"] = True
-            return redirect(url_for("today.overview"))
+            return redirect(url_for("home"))
         else:
             config["PHONE_TRIES"] += 1
             error = "That code isn't right. Check the window on your PC."

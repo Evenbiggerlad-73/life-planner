@@ -1,38 +1,60 @@
 """Automatic checks. Run them with:  .venv\\Scripts\\python.exe -m unittest"""
 
 import unittest
-from unittest.mock import patch
+from datetime import date, datetime
 
 import app as tracker
 from tests.helpers import use_temporary_data
+from today import coming_up
 
 
 class HomePageTests(unittest.TestCase):
     def setUp(self):
-        use_temporary_data(self)
+        self.store = use_temporary_data(self)
         self.client = tracker.app.test_client()
 
-    def test_empty_scoreboard_shows_dashes(self):
-        response = self.client.get("/")
-        self.assertEqual(response.status_code, 200)
-        self.assertIn("-.--", response.text)
-        self.assertIn("No courses yet", response.text)
+    def test_empty_home_shows_dashes(self):
+        page = self.client.get("/").text
+        self.assertIn("-.--", page)
+        self.assertIn("Nothing to do yet", page)
+        self.assertNotIn("<form", page)
 
-    def test_scoreboard_shows_numbers_including_zero(self):
-        board = {
-            "gpa": 3.5,
-            "graded_percent": 40,
-            "next_deadline_days": 0,
-            "courses": [
-                {"id": 1, "name": "Sample 101", "graded_percent": 40, "grade": 81.2, "letter": "B"}
-            ],
-        }
-        with patch.object(tracker, "get_scoreboard", return_value=board):
-            page = self.client.get("/").text
-        self.assertIn("3.50", page)
-        self.assertIn('<p class="digits">0</p>', page)
-        self.assertIn("Sample 101", page)
-        self.assertNotIn("No courses yet", page)
+    def test_gpa_and_savings_across_goals(self):
+        course = self.store.add_term_course("A", "3", "", "A 80")
+        self.store.add_item(course, "Test", "50", "90")
+        self.store.save_settings({"gpa_points": "A 3.7"})
+        day = date.today().isoformat()
+        self.store.add_goal("One", 100_000, 25_050, "", day)
+        self.store.add_goal("Two", 50_000, 60_000, "", day)  # already past its target
+        page = self.client.get("/").text
+        for text in (">3.70<", ">$850<", ">$750<", "across 2 goals"):
+            self.assertIn(text, page)
+
+
+class ComingUpTests(unittest.TestCase):
+    now = datetime(2027, 3, 1, 15, 0)  # a Monday
+
+    def event(self, day, start="", finish="", name="E"):
+        return {"name": name, "day": f"2027-03-{day:02}", "start": start, "finish": finish}
+
+    def days(self, *events):
+        return [event["day_name"] for event in coming_up(events, self.now)]
+
+    def test_next_ten_in_order_with_day_names(self):
+        events = [self.event(n, "10:00", "11:00") for n in range(20, 1, -1)]
+        days = self.days(*events)
+        self.assertEqual(len(days), 10)
+        self.assertEqual(days[:2], ["Tomorrow", "Wednesday, March 3"])
+
+    def test_events_that_ended_today_are_left_out(self):
+        self.assertEqual(self.days(self.event(1, "13:00", "14:00")), [])
+        self.assertEqual(self.days(self.event(1, "14:00", "16:00")), ["Today"])
+
+    def test_long_events_are_listed_once(self):
+        trip = [self.event(n, name="Trip") for n in (5, 6, 7)]
+        self.assertEqual(self.days(*trip), ["Friday, March 5"])
+        party = [self.event(5, "22:00", "24:00"), self.event(6, "00:00", "01:00")]
+        self.assertEqual(self.days(*party), ["Friday, March 5"])
 
 
 class TargetPageTests(unittest.TestCase):

@@ -30,16 +30,16 @@ class TransferTests(unittest.TestCase):
 
     def test_deadline_can_be_added_finished_and_removed(self):
         self.assertIn("12 days", self.post("deadlines", name="Apply", due=in_days(12)).text)
-        self.assertIn('<p class="digits">12</p>', self.client.get("/").text)
+        self.assertIn('<p class="digits">12</p>', self.client.get("/courses/").text)
         self.assertNotIn("12 days", self.post("deadlines/1", name="Apply", due=in_days(12), done="on").text)
-        self.assertNotIn('<p class="digits">12</p>', self.client.get("/").text)
+        self.assertNotIn('<p class="digits">12</p>', self.client.get("/courses/").text)
         self.assertNotIn("Apply", self.post("deadlines/1/delete").text)
 
     def test_next_deadline_skips_ones_that_passed(self):
         self.post("deadlines", name="Old", due=in_days(-3))
         self.post("deadlines", name="Later", due=in_days(9))
         self.post("deadlines", name="Today", due=in_days(0))
-        self.assertIn('<p class="digits">0</p>', self.client.get("/").text)
+        self.assertIn('<p class="digits">0</p>', self.client.get("/courses/").text)
         self.assertIn("3 days ago", self.client.get("/transfer/").text)
 
     def test_countdown_words(self):

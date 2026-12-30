@@ -1,15 +1,17 @@
-"""The Today pages: tasks with start-by dates, events and study hours."""
+"""The Home page, and the Planner pages for tasks, events and study hours."""
 
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal, InvalidOperation
 
 from flask import Blueprint, abort, current_app, redirect, render_template, request, url_for
 
+import courses
 import gcal
+import savings
 import transfer
 from planner import clock_minutes, free_minutes, plan, show_time, time_left, typical_time
 
-pages = Blueprint("today", __name__, url_prefix="/today")
+pages = Blueprint("today", __name__, url_prefix="/planner")
 pages.add_app_template_filter(show_time, "duration")
 
 KINDS = ("Assignment", "Lab", "Essay", "Problem set", "Reading", "Studying", "Errand", "Other")
@@ -215,30 +217,86 @@ def read_event():
 # The pages
 
 
-def show_today(task_form=None, event_form=None, error=None):
-    today = date.today()
+COMING_UP = 10  # how many calendar events Home lists
+TASKS_ON_HOME = 5
+
+
+def load_plan(today):
+    """Everything both pages need: events, assignments, tasks and free time."""
     refresh_calendar()
     from_google, assignments = split_calendar(today.isoformat())
-    events = sorted(
-        store().events_from(today.isoformat()) + from_google,
-        key=lambda event: (event["day"], event["start"]),
-    )
+    events = store().events_from(today.isoformat()) + from_google
     free_on = free_time_finder(events)
-    tasks = planned_tasks(free_on, today)
-    soon = (today + timedelta(days=14)).isoformat()
-    page = render_template(
-        "today.html",
+    return events, assignments, planned_tasks(free_on, today), free_on(today)
+
+
+def day_name(day, today):
+    """Say which day something is on, like "Tomorrow" or "Friday, January 8"."""
+    if day == today:
+        return "Today"
+    if day == today + timedelta(days=1):
+        return "Tomorrow"
+    year = f", {day.year}" if day.year != today.year else ""
+    return f"{day:%A, %B} {day.day}{year}"
+
+
+def coming_up(events, now):
+    """The next events, leaving out ones that already ended today.
+
+    An event lasting several days is listed once, on its first day.
+    """
+    today = now.date()
+    ordered = sorted(events, key=lambda event: (event["day"], event["start"]))
+    seen = {(e["name"], e["day"], e["finish"]) for e in ordered}
+    found = []
+    for event in ordered:
+        day = date.fromisoformat(event["day"])
+        ended = event["finish"] and day == today and event["finish"] < f"{now:%H:%M}"
+        # All-day pieces have no times. Overnight pieces meet at midnight.
+        before = {"": "", "00:00": "24:00"}.get(event["start"])
+        yesterday = (day - timedelta(days=1)).isoformat()
+        continues = before is not None and (event["name"], yesterday, before) in seen
+        if not ended and not continues:
+            found.append(event | {"day_name": day_name(day, today)})
+    return found[:COMING_UP]
+
+
+def show_home():
+    now = datetime.now()
+    today = now.date()
+    events, assignments, tasks, free = load_plan(today)
+    due = [
+        event | {"start": "", "finish": ""}
+        for event in store().calendar_events_from(today.isoformat())
+        if event["name"].lower().startswith(DUE_LABEL)
+    ]
+    tasks.sort(key=lambda task: (task["plan"]["start"], task["due"]))
+    return render_template(
+        "home.html",
         today=today,
-        free=free_on(today),
-        planned=sum(task["plan"]["today"] for task in tasks),
-        now=[task for task in tasks if task["start_now"]],
-        tasks=tasks,
-        events_today=[event for event in events if event["day"] == today.isoformat()],
-        events_soon=[event for event in events if today.isoformat() < event["day"] <= soon],
+        gpa=courses.term_summary()["gpa"],
+        savings=savings.savings_total(),
+        free=free,
+        needed=sum(task["plan"]["today"] for task in tasks),
+        tasks=tasks[:TASKS_ON_HOME],
+        task_count=len(tasks),
         deadlines=[
             row for row in transfer.deadlines_with_countdowns()
             if not row["done"] and row["days"] == 0
         ],
+        events=coming_up(events + due, now),
+        assignments=assignments,
+        calendar=calendar_status(),
+    )
+
+
+def show_planner(task_form=None, event_form=None, error=None):
+    today = date.today()
+    _, assignments, tasks, _ = load_plan(today)
+    page = render_template(
+        "planner.html",
+        tasks=tasks,
+        events=store().events_from(today.isoformat()),
         finished=store().finished_tasks()[:5],
         typical=typical_times(),
         calendar=calendar_status(),
@@ -253,26 +311,26 @@ def show_today(task_form=None, event_form=None, error=None):
 
 
 @pages.get("/")
-def overview():
-    return show_today()
+def planner():
+    return show_planner()
 
 
 @pages.post("/tasks")
 def add_task():
     form, values, error = read_task()
     if error:
-        return show_today(task_form=form, error=error)
+        return show_planner(task_form=form, error=error)
     store().add_task(**values)
-    return redirect(url_for(".overview"))
+    return redirect(url_for("home"))
 
 
 @pages.post("/events")
 def add_event():
     form, values, error = read_event()
     if error:
-        return show_today(event_form=form, error=error)
+        return show_planner(event_form=form, error=error)
     store().add_event(**values)
-    return redirect(url_for(".overview"))
+    return redirect(url_for("home"))
 
 
 def show_edit(kind, id, form, error):
@@ -294,7 +352,7 @@ def edit_task(id):
         if not error:
             finished = task["finished"] or date.today().isoformat()
             store().update_task(id, **values, finished=finished if values["done"] else "")
-            return redirect(url_for(".overview"))
+            return redirect(url_for("home"))
     return show_edit("task", id, form, error)
 
 
@@ -305,20 +363,20 @@ def edit_event(id):
         form, values, error = read_event()
         if not error:
             store().update_event(id, **values)
-            return redirect(url_for(".overview"))
+            return redirect(url_for("home"))
     return show_edit("event", id, form, error)
 
 
 @pages.post("/tasks/<int:id>/delete")
 def delete_task(id):
     store().delete_task(id)
-    return redirect(url_for(".overview"))
+    return redirect(url_for("home"))
 
 
 @pages.post("/events/<int:id>/delete")
 def delete_event(id):
     store().delete_event(id)
-    return redirect(url_for(".overview"))
+    return redirect(url_for("home"))
 
 
 @pages.route("/hours", methods=["GET", "POST"])
@@ -332,7 +390,7 @@ def edit_hours():
             error = "Each end time must be later than its start. Leave both blank for no study time."
         else:
             store().save_settings(dict(zip(DEFAULT_HOURS, weekday + weekend)))
-            return redirect(url_for(".overview"))
+            return redirect(url_for("home"))
     page = render_template("study_hours.html", form=form, error=error)
     return page, 400 if error else 200
 
@@ -340,7 +398,7 @@ def edit_hours():
 @pages.post("/assignment")
 def use_assignment():
     """Fill in the task form from an assignment found in the calendar."""
-    return show_today(task_form=typed("name", "due"))
+    return show_planner(task_form=typed("name", "due"))
 
 
 @pages.route("/calendar", methods=["GET", "POST"])
@@ -359,7 +417,7 @@ def edit_calendar():
                 "calendar_link": link, "calendar_tried": now,
                 "calendar_synced": now, "calendar_error": "",
             })
-            return redirect(url_for(".overview"))
+            return redirect(url_for("home"))
     page = render_template("calendar.html", calendar=calendar_status(), error=error)
     return page, 400 if error else 200
 
@@ -367,7 +425,7 @@ def edit_calendar():
 @pages.post("/calendar/refresh")
 def refresh_now():
     refresh_calendar(force=True)
-    return redirect(url_for(".overview"))
+    return redirect(url_for("home"))
 
 
 @pages.post("/calendar/disconnect")
@@ -376,4 +434,4 @@ def disconnect_calendar():
     store().save_settings(dict.fromkeys(
         ("calendar_link", "calendar_tried", "calendar_synced", "calendar_error"), ""
     ))
-    return redirect(url_for(".overview"))
+    return redirect(url_for("home"))

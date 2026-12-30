@@ -71,7 +71,9 @@ class SavingsPageTests(unittest.TestCase):
         self.assertIn("$100 of $1,000", self.add_goal().text)
         self.assertIn("$150.25", self.entry("add", "50.25").text)
         self.assertIn("$130.25", self.entry("take", "20").text)
-        self.assertIn("$130.25 of $1,000", self.client.get("/").text)
+        home = self.client.get("/").text
+        self.assertIn(">$130<", home)
+        self.assertIn(">$870<", home)
         self.assertIn("$80", self.post("1/entries/1/delete").text)
 
     def test_bad_entries_are_refused(self):

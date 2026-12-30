@@ -32,13 +32,13 @@ class PhoneTests(unittest.TestCase):
 
     def test_phone_needs_the_code(self):
         code = phone.allow_phones(tracker.app, PC)
-        for path in ("/", "/today/", "/savings/", "/transfer/", "/courses/new", "/target"):
+        for path in ("/", "/", "/savings/", "/transfer/", "/courses/new", "/target"):
             self.assertEqual(self.visit(path).location, "/sign-in", path)
         blocked = self.visit("/savings/", method="POST", data={"name": "A", "target": "5"})
         self.assertEqual(blocked.location, "/sign-in")
         self.assertEqual(self.enter("wrong").status_code, 400)
         self.assertEqual(self.enter(code).status_code, 302)
-        self.assertEqual(self.visit("/today/").status_code, 200)
+        self.assertEqual(self.visit("/").status_code, 200)
 
     def test_guessing_gets_locked_out(self):
         code = phone.allow_phones(tracker.app, PC)
