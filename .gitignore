@@ -1,0 +1,11 @@
+# Your personal data stays on this PC
+/data/
+*.db
+*.db-*
+*.sqlite*
+*.csv
+.env
+
+# Files that can be recreated
+.venv/
+__pycache__/

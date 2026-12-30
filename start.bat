@@ -1,0 +1,17 @@
+@echo off
+cd /d "%~dp0"
+if not exist ".venv\Scripts\python.exe" py -m venv --without-pip .venv
+if errorlevel 1 goto failed
+.venv\Scripts\python.exe -c "import flask" 2>nul
+if not errorlevel 1 goto run
+echo Setting up, this happens once...
+py -m pip --python .venv\Scripts\python.exe install -r requirements.txt
+if errorlevel 1 goto failed
+:run
+echo.
+echo Open http://localhost:5000 in your browser.
+echo Close this window to stop the app.
+echo.
+.venv\Scripts\python.exe app.py
+:failed
+pause

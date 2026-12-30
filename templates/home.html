@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1>This term</h1>
+
+<section class="scoreboard" aria-label="Term summary">
+  <div class="score">
+    <h2>Marked so far</h2>
+    <p class="digits">{% if board.graded_percent is none %}--{% else %}{{ board.graded_percent }}%{% endif %}</p>
+  </div>
+  <div class="score main-score">
+    <h2>Term GPA</h2>
+    <p class="digits">{% if board.gpa is none %}-.--{% else %}{{ "%.2f"|format(board.gpa) }}{% endif %}</p>
+  </div>
+  <div class="score">
+    <h2>Days to deadline</h2>
+    <p class="digits">{% if board.next_deadline_days is none %}--{% else %}{{ board.next_deadline_days }}{% endif %}</p>
+  </div>
+</section>
+
+<section class="lineup">
+  <h2>Courses</h2>
+  {% if board.courses %}
+  <table>
+    <thead>
+      <tr><th scope="col">Course</th><th scope="col">Marked</th><th scope="col">Grade</th></tr>
+    </thead>
+    <tbody>
+      {% for course in board.courses %}
+      <tr>
+        <th scope="row">{{ course.name }}</th>
+        <td>{{ course.graded_percent }}%</td>
+        <td>{% if course.grade is none %}--{% else %}{{ "%.1f"|format(course.grade) }}%{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">No courses yet. Adding them is the next step we'll build.</p>
+  {% endif %}
+</section>
+{% endblock %}

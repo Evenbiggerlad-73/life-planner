@@ -1,0 +1,93 @@
+/* Change these colours to restyle the whole app. */
+:root {
+  --ice: #e9f0f4;
+  --ink: #14232e;
+  --muted: #4c606e;
+  --line: #b9cad5;
+  --board: #10202b;
+  --board-edge: #2d4657;
+  --board-label: #b4c7d3;
+  --lamp: #ffc247;
+  --goal-red: #c22534;
+  --display: "Bahnschrift Condensed", Bahnschrift, "DIN Condensed",
+    "Avenir Next Condensed", "Arial Narrow", sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; }
+
+body {
+  background: var(--ice);
+  color: var(--ink);
+  font: 1rem/1.5 "Segoe UI", system-ui, sans-serif;
+}
+
+.top { background: #fff; border-bottom: 4px solid var(--goal-red); }
+
+.brand {
+  display: block;
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 0.75rem 1.25rem;
+  color: var(--ink);
+  font: 600 1.35rem/1.3 var(--display);
+  text-decoration: none;
+}
+
+a:focus-visible { outline: 3px solid var(--goal-red); outline-offset: -3px; }
+
+main { max-width: 60rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+
+h1 { font: 600 2.25rem/1.1 var(--display); margin-bottom: 1rem; }
+
+/* The scoreboard */
+.scoreboard {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr 1fr;
+  background: var(--board);
+  border: 6px solid var(--board-edge);
+  border-radius: 6px;
+  text-align: center;
+}
+
+.score { padding: 1.5rem 0.75rem; align-self: center; }
+
+.main-score {
+  align-self: stretch;
+  border: solid var(--board-edge);
+  border-width: 0 2px;
+}
+
+.score h2 { color: var(--board-label); font: 400 1.1rem/1.2 var(--display); }
+
+.digits {
+  color: var(--lamp);
+  font: 600 3.5rem/1.1 var(--display);
+  font-variant-numeric: tabular-nums;
+  margin-top: 0.35rem;
+}
+
+.main-score .digits { font-size: 6rem; }
+
+/* The course list */
+.lineup { margin-top: 2.5rem; }
+.lineup > h2 {
+  font: 600 1.5rem/1.2 var(--display);
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid var(--ink);
+}
+
+.empty { padding: 1.25rem 0; color: var(--muted); }
+
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 0.75rem 0.25rem; text-align: right; border-bottom: 1px solid var(--line); }
+th:first-child { text-align: left; }
+thead th { color: var(--muted); font-weight: 400; }
+
+/* Phones: GPA goes across the top, the other two sit side by side. */
+@media (max-width: 600px) {
+  .scoreboard { grid-template-columns: 1fr 1fr; }
+  .main-score { grid-column: 1 / -1; order: -1; border-width: 0 0 2px; }
+  .score { padding: 1rem 0.5rem; }
+  .digits { font-size: 2.75rem; }
+  .main-score .digits { font-size: 5rem; }
+}
