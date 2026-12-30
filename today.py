@@ -240,6 +240,19 @@ def day_name(day, today):
     return f"{day:%A, %B} {day.day}{year}"
 
 
+def real_finish(event, events):
+    """When an event ends, following overnight ones into the next days."""
+    finish, day, last_day = event["finish"], date.fromisoformat(event["day"]), None
+    while finish == "24:00":
+        day += timedelta(days=1)
+        rest = [
+            e["finish"] for e in events
+            if (e["name"], e["day"], e["start"]) == (event["name"], day.isoformat(), "00:00")
+        ]
+        finish, last_day = (rest[0], day) if rest else ("00:00", None)
+    return f"{finish} {last_day:%a}" if last_day else finish
+
+
 def coming_up(events, now):
     """The next events, leaving out ones that already ended today.
 
@@ -257,7 +270,10 @@ def coming_up(events, now):
         yesterday = (day - timedelta(days=1)).isoformat()
         continues = before is not None and (event["name"], yesterday, before) in seen
         if not ended and not continues:
-            found.append(event | {"day_name": day_name(day, today)})
+            found.append(event | {
+                "day_name": day_name(day, today),
+                "finish": real_finish(event, ordered),
+            })
     return found[:COMING_UP]
 
 

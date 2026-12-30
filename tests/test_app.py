@@ -55,6 +55,8 @@ class ComingUpTests(unittest.TestCase):
         self.assertEqual(self.days(*trip), ["Friday, March 5"])
         party = [self.event(5, "22:00", "24:00"), self.event(6, "00:00", "01:00")]
         self.assertEqual(self.days(*party), ["Friday, March 5"])
+        self.assertEqual(coming_up(party, self.now)[0]["finish"], "01:00 Sat")
+        self.assertEqual(coming_up(party[:1], self.now)[0]["finish"], "00:00")
 
 
 class TargetPageTests(unittest.TestCase):
