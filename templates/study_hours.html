@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block title %}Study hours{% endblock %}
+
+{% block content %}
+<h1>Study hours</h1>
+<p class="intro">Choose when you'd realistically work on tasks. Start-by dates are planned around these hours. Leave both times blank for no study time.</p>
+{% if error %}<p class="errors" role="alert">{{ error }}</p>{% endif %}
+
+<form class="edit" method="post">
+  <label>Weekdays from <input type="time" name="weekday_start" value="{{ form.weekday_start }}"></label>
+  <label>Weekdays until <input type="time" name="weekday_end" value="{{ form.weekday_end }}"></label>
+  <label>Weekends from <input type="time" name="weekend_start" value="{{ form.weekend_start }}"></label>
+  <label>Weekends until <input type="time" name="weekend_end" value="{{ form.weekend_end }}"></label>
+  <button>Save hours</button>
+  <a href="{{ url_for('today.overview') }}">Cancel</a>
+</form>
+{% endblock %}

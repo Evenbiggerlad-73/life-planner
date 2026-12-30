@@ -38,6 +38,27 @@ CREATE TABLE IF NOT EXISTS savings_entries (
     amount INTEGER NOT NULL,   -- negative when money is taken out
     note TEXT NOT NULL DEFAULT ''
 );
+CREATE TABLE IF NOT EXISTS tasks (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    due TEXT NOT NULL,
+    estimate INTEGER NOT NULL,        -- minutes
+    spent INTEGER NOT NULL DEFAULT 0, -- minutes
+    done INTEGER NOT NULL DEFAULT 0,
+    finished TEXT NOT NULL DEFAULT '' -- the day it was marked done
+);
+CREATE TABLE IF NOT EXISTS events (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    day TEXT NOT NULL,
+    start TEXT NOT NULL,              -- like 18:30, or empty for no set time
+    finish TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS settings (
+    name TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
 """
 
 
@@ -150,3 +171,59 @@ class Storage:
 
     def delete_entry(self, goal_id, id):
         self._change("DELETE FROM savings_entries WHERE goal_id = ? AND id = ?", goal_id, id)
+
+    # Tasks
+    def tasks(self):
+        return self._all("SELECT * FROM tasks WHERE done = 0 ORDER BY due, id")
+
+    def finished_tasks(self):
+        return self._all("SELECT * FROM tasks WHERE done = 1 ORDER BY finished DESC, id DESC")
+
+    def task(self, id):
+        return self._one("SELECT * FROM tasks WHERE id = ?", id)
+
+    def add_task(self, name, kind, due, estimate):
+        self._change(
+            "INSERT INTO tasks (name, kind, due, estimate) VALUES (?, ?, ?, ?)",
+            name, kind, due, estimate,
+        )
+
+    def update_task(self, id, name, kind, due, estimate, spent, done, finished):
+        self._change(
+            "UPDATE tasks SET name = ?, kind = ?, due = ?, estimate = ?, spent = ?, done = ?,"
+            " finished = ? WHERE id = ?",
+            name, kind, due, estimate, spent, int(done), finished, id,
+        )
+
+    def delete_task(self, id):
+        self._change("DELETE FROM tasks WHERE id = ?", id)
+
+    # Events
+    def events_from(self, day):
+        return self._all("SELECT * FROM events WHERE day >= ? ORDER BY day, start, id", day)
+
+    def event(self, id):
+        return self._one("SELECT * FROM events WHERE id = ?", id)
+
+    def add_event(self, name, day, start, finish):
+        self._change(
+            "INSERT INTO events (name, day, start, finish) VALUES (?, ?, ?, ?)",
+            name, day, start, finish,
+        )
+
+    def update_event(self, id, name, day, start, finish):
+        self._change(
+            "UPDATE events SET name = ?, day = ?, start = ?, finish = ? WHERE id = ?",
+            name, day, start, finish, id,
+        )
+
+    def delete_event(self, id):
+        self._change("DELETE FROM events WHERE id = ?", id)
+
+    # Settings
+    def settings(self):
+        return {row["name"]: row["value"] for row in self._all("SELECT * FROM settings")}
+
+    def save_settings(self, values):
+        with self.connect() as db:
+            db.executemany("INSERT OR REPLACE INTO settings VALUES (?, ?)", values.items())

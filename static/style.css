@@ -189,6 +189,11 @@ progress::-moz-progress-bar { background: #17693c; }
 .link { padding: 0; background: none; color: var(--goal-red); font-weight: 400; text-decoration: underline; }
 .link:hover { background: none; }
 
+/* Today */
+.date { margin: -0.75rem 0 1rem; color: var(--muted); }
+.hint { margin-top: 0.75rem; color: var(--muted); }
+.edit input[type="time"], .add input[type="time"] { min-width: 8rem; }
+
 /* Phones: GPA goes across the top, the other two sit side by side. */
 @media (max-width: 600px) {
   .scoreboard { grid-template-columns: 1fr 1fr; }

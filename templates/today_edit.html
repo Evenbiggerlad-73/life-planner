@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block title %}Edit {{ kind }}{% endblock %}
+
+{% block content %}
+<h1>Edit {{ kind }}</h1>
+{% if error %}<p class="errors" role="alert">{{ error }}</p>{% endif %}
+
+<form class="edit" method="post">
+  <label>Name <input name="name" value="{{ form.name }}" maxlength="100" autocomplete="off" required></label>
+  {% if kind == "task" %}
+  <label>Type
+    <select name="kind">
+      {% for option in kinds %}<option{% if option == form.kind %} selected{% endif %}>{{ option }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Due <input type="date" name="due" value="{{ form.due }}" required></label>
+  <label>Hours needed <input name="estimate" value="{{ form.estimate }}" inputmode="decimal" autocomplete="off"></label>
+  <label>Hours spent so far
+    <small>When you finish, enter the real total. It's used for your future estimates.</small>
+    <input name="spent" value="{{ form.spent }}" inputmode="decimal" placeholder="0" autocomplete="off">
+  </label>
+  <label class="check"><input type="checkbox" name="done"{% if form.done %} checked{% endif %}> Done</label>
+  {% else %}
+  <label>Date <input type="date" name="day" value="{{ form.day }}" required></label>
+  <label>Starts <input type="time" name="start" value="{{ form.start }}"></label>
+  <label>Ends <input type="time" name="finish" value="{{ form.finish }}"></label>
+  {% endif %}
+  <button>Save changes</button>
+  <a href="{{ url_for('today.overview') }}">Cancel</a>
+</form>
+
+<form class="remove" method="post" action="{{ url_for('today.delete_' ~ kind, id=id) }}"
+      onsubmit="return confirm('Remove this {{ kind }}? This cannot be undone.')">
+  <button class="quiet">Remove this {{ kind }}</button>
+</form>
+{% endblock %}
