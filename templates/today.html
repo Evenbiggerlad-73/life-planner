@@ -1,7 +1,9 @@
 {% extends "base.html" %}
 
-{% macro when(event) %}{% if event.start %}{{ event.start }} to {{ event.finish }}{% else %}No set time{% endif %}{% endmacro %}
+{% macro when(event) %}{% if event.start and event.start == event.finish %}{{ event.start }}{% elif event.start %}{{ event.start }} to {{ event.finish }}{% else %}No set time{% endif %}{% endmacro %}
 {% macro edit(kind, item) %}<a href="{{ url_for('today.edit_' ~ kind, id=item.id) }}" aria-label="Edit {{ item.name }}">Edit</a>{% endmacro %}
+
+{% macro edit_event(event) %}{% if event.id %}{{ edit("event", event) }}{% else %}<small>Google</small>{% endif %}{% endmacro %}
 
 {% block title %}Today{% endblock %}
 
@@ -25,6 +27,16 @@
   weekends {{ hours.weekend_start ~ " to " ~ hours.weekend_end if hours.weekend_start else "none" }}.
   <a href="{{ url_for('today.edit_hours') }}">Change</a>
 </p>
+<div class="hint calendar">
+  {% if calendar.connected %}
+  <span>{% if calendar.error %}<strong>Calendar not updated.</strong> {{ calendar.error }}{% endif %}
+  {% if calendar.synced %}Google Calendar last updated {{ calendar.synced }}.{% endif %}</span>
+  <form method="post" action="{{ url_for('today.refresh_now') }}"><button class="link">Refresh</button></form>
+  <a href="{{ url_for('today.edit_calendar') }}">Settings</a>
+  {% else %}
+  <a href="{{ url_for('today.edit_calendar') }}">Connect Google Calendar</a>
+  {% endif %}
+</div>
 
 <section class="lineup">
   <h2>On today</h2>
@@ -41,7 +53,7 @@
     <li>
       <div class="what"><strong>{{ event.name }}</strong><small>Event</small></div>
       <span class="status">{{ when(event) }}</span>
-      {{ edit("event", event) }}
+      {{ edit_event(event) }}
     </li>
     {% endfor %}
     {% for task in now %}
@@ -81,7 +93,24 @@
   <p class="empty">No tasks yet. Add anything with a due date, such as an errand or an assignment.</p>
   {% endif %}
 
-  <form class="add" method="post" action="{{ url_for('today.add_task') }}">
+  {% if assignments %}
+  <h3>Found in your calendar</h3>
+  <ul class="rows">
+    {% for item in assignments %}
+    <li>
+      <div class="what"><strong>{{ item.name }}</strong><small>Due {{ item.due|long_date }}</small></div>
+      <span></span>
+      <form method="post" action="{{ url_for('today.use_assignment') }}#new-task">
+        <input type="hidden" name="name" value="{{ item.name }}">
+        <input type="hidden" name="due" value="{{ item.due }}">
+        <button class="link" aria-label="Set up {{ item.name }} as a task">Set up</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  <form class="add" id="new-task" method="post" action="{{ url_for('today.add_task') }}">
     <label>Task <input name="name" value="{{ task_form.name }}" maxlength="100" autocomplete="off" required></label>
     <label>Type
       <select name="kind">
@@ -105,7 +134,7 @@
     <li>
       <div class="what"><strong>{{ event.name }}</strong><small>{{ event.day|long_date }}</small></div>
       <span class="status">{{ when(event) }}</span>
-      {{ edit("event", event) }}
+      {{ edit_event(event) }}
     </li>
     {% endfor %}
   </ul>

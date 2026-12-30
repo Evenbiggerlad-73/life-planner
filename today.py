@@ -1,10 +1,11 @@
 """The Today pages: tasks with start-by dates, events and study hours."""
 
-from datetime import date, time, timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal, InvalidOperation
 
 from flask import Blueprint, abort, current_app, redirect, render_template, request, url_for
 
+import gcal
 import transfer
 from planner import clock_minutes, free_minutes, plan, show_time, time_left, typical_time
 
@@ -61,6 +62,54 @@ def read_times(start, end):
     return (f"{first:%H:%M}", f"{last:%H:%M}") if first < last else None
 
 
+# Google Calendar
+
+REFRESH_AFTER = timedelta(minutes=30)
+DUE_LABEL = "due:"  # calendar events that start with this are assignments
+
+
+def refresh_calendar(force=False):
+    """Copy events from Google if it's been a while. Keeps the old copy on failure."""
+    saved = store().settings()
+    link, tried = saved.get("calendar_link"), saved.get("calendar_tried")
+    if not link:
+        return
+    now = datetime.now()
+    if not force and tried and timedelta(0) <= now - datetime.fromisoformat(tried) < REFRESH_AFTER:
+        return
+    result = {"calendar_tried": now.isoformat(), "calendar_error": ""}
+    try:
+        store().replace_calendar_events(gcal.fetch_events(link, now.date()))
+        result["calendar_synced"] = now.isoformat()
+    except gcal.CalendarError as error:
+        result["calendar_error"] = str(error)
+    store().save_settings(result)
+
+
+def calendar_status():
+    saved = store().settings()
+    synced = saved.get("calendar_synced")
+    return {
+        "connected": bool(saved.get("calendar_link")),
+        "error": saved.get("calendar_error"),
+        "synced": f"{datetime.fromisoformat(synced):%B %d at %H:%M}" if synced else None,
+    }
+
+
+def split_calendar(day):
+    """Separate calendar events from the assignments labelled DUE:"""
+    known = {(t["name"], t["due"]) for t in store().tasks() + store().finished_tasks()}
+    events, assignments = [], []
+    for event in store().calendar_events_from(day):
+        if event["name"].lower().startswith(DUE_LABEL):
+            name = event["name"][len(DUE_LABEL):].strip()[:100]
+            if name and (name, event["day"]) not in known:
+                assignments.append({"name": name, "due": event["day"]})
+        else:
+            events.append(event)
+    return events, assignments
+
+
 # Working out the plan
 
 
@@ -78,7 +127,7 @@ def free_time_finder(events):
         windows[name] = (clock_minutes(start), clock_minutes(end)) if start else None
     busy = {}
     for event in events:
-        if event["start"]:
+        if event["start"] and event.get("busy", True):
             times = (clock_minutes(event["start"]), clock_minutes(event["finish"]))
             busy.setdefault(event["day"], []).append(times)
 
@@ -168,7 +217,12 @@ def read_event():
 
 def show_today(task_form=None, event_form=None, error=None):
     today = date.today()
-    events = store().events_from(today.isoformat())
+    refresh_calendar()
+    from_google, assignments = split_calendar(today.isoformat())
+    events = sorted(
+        store().events_from(today.isoformat()) + from_google,
+        key=lambda event: (event["day"], event["start"]),
+    )
     free_on = free_time_finder(events)
     tasks = planned_tasks(free_on, today)
     soon = (today + timedelta(days=14)).isoformat()
@@ -187,6 +241,8 @@ def show_today(task_form=None, event_form=None, error=None):
         ],
         finished=store().finished_tasks()[:5],
         typical=typical_times(),
+        calendar=calendar_status(),
+        assignments=assignments,
         hours=study_hours(),
         kinds=KINDS,
         task_form=task_form or {},
@@ -279,3 +335,45 @@ def edit_hours():
             return redirect(url_for(".overview"))
     page = render_template("study_hours.html", form=form, error=error)
     return page, 400 if error else 200
+
+
+@pages.post("/assignment")
+def use_assignment():
+    """Fill in the task form from an assignment found in the calendar."""
+    return show_today(task_form=typed("name", "due"))
+
+
+@pages.route("/calendar", methods=["GET", "POST"])
+def edit_calendar():
+    error = None
+    if request.method == "POST":
+        link = request.form.get("link", "").strip()
+        try:
+            events = gcal.fetch_events(link, date.today())
+        except gcal.CalendarError as problem:
+            error = str(problem)
+        else:
+            now = datetime.now().isoformat()
+            store().replace_calendar_events(events)
+            store().save_settings({
+                "calendar_link": link, "calendar_tried": now,
+                "calendar_synced": now, "calendar_error": "",
+            })
+            return redirect(url_for(".overview"))
+    page = render_template("calendar.html", calendar=calendar_status(), error=error)
+    return page, 400 if error else 200
+
+
+@pages.post("/calendar/refresh")
+def refresh_now():
+    refresh_calendar(force=True)
+    return redirect(url_for(".overview"))
+
+
+@pages.post("/calendar/disconnect")
+def disconnect_calendar():
+    store().replace_calendar_events([])
+    store().save_settings(dict.fromkeys(
+        ("calendar_link", "calendar_tried", "calendar_synced", "calendar_error"), ""
+    ))
+    return redirect(url_for(".overview"))

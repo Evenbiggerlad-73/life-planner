@@ -69,6 +69,13 @@ CREATE TABLE IF NOT EXISTS course_items (
     weight TEXT NOT NULL,
     mark TEXT NOT NULL DEFAULT ''     -- empty until it's marked
 );
+CREATE TABLE IF NOT EXISTS calendar_events (
+    name TEXT NOT NULL,               -- copied from Google and replaced
+    day TEXT NOT NULL,                -- on every refresh
+    start TEXT NOT NULL,
+    finish TEXT NOT NULL,
+    busy INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS settings (
     name TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -289,3 +296,14 @@ class Storage:
 
     def delete_item(self, course_id, id):
         self._change("DELETE FROM course_items WHERE course_id = ? AND id = ?", course_id, id)
+
+    # Google Calendar
+    def calendar_events_from(self, day):
+        return self._all("SELECT * FROM calendar_events WHERE day >= ? ORDER BY day, start", day)
+
+    def replace_calendar_events(self, events):
+        with self.connect() as db:  # the old copy stays if anything goes wrong
+            db.execute("DELETE FROM calendar_events")
+            db.executemany(
+                "INSERT INTO calendar_events VALUES (:name, :day, :start, :finish, :busy)", events
+            )
