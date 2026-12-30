@@ -4,12 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Life planner{% endblock %}</title>
-  <link rel="icon" href="data:,">
+  <link rel="icon" href="{{ url_for('static', filename='icon.svg') }}">
+  <meta name="theme-color" content="#0d1921">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
   <header class="top">
-    <a class="brand" href="{{ url_for('home') }}">Life planner</a>
+    <a class="brand" href="{{ url_for('home') }}"><img src="{{ url_for('static', filename='icon.svg') }}" alt="">Life planner</a>
     {% block nav %}<nav aria-label="Main">
       <a href="{{ url_for('home') }}"{% if request.endpoint == 'home' %} aria-current="page"{% endif %}>Home</a>
       <a href="{{ url_for('adding.add') }}"{% if request.endpoint == 'adding.add' %} aria-current="page"{% endif %}>Add</a>

@@ -1,29 +1,46 @@
 /* Change these colours to restyle the whole app. */
 :root {
-  --ice: #e9f0f4;
-  --ink: #14232e;
-  --muted: #4c606e;
-  --line: #b9cad5;
-  --board: #10202b;
-  --board-edge: #2d4657;
+  color-scheme: dark;     /* dark date pickers, menus and scrollbars too */
+  --ice: #0a131a;         /* page background */
+  --panel: #12202af2;     /* the boxes your lists sit in */
+  --field: #0b161e;       /* boxes you type in */
+  --ink: #e9f1f5;
+  --muted: #a3b7c4;
+  --line: #2a3f4d;
+  --edge: #6f8796;        /* outlines of boxes you type in */
+  --board: #060c11;
+  --board-edge: #35505f;
   --board-label: #b4c7d3;
-  --lamp: #ffc247;
-  --goal-red: #c22534;
+  --lamp: #ffc247;        /* the glowing numbers */
+  --goal-red: #c9303c;    /* buttons and the header line */
+  --goal-red-hover: #a9232f;
+  --link: #ff9a9e;        /* red that's readable as text on dark */
+  --good: #63d297;
   --display: "Bahnschrift Condensed", Bahnschrift, "DIN Condensed",
     "Avenir Next Condensed", "Arial Narrow", sans-serif;
 }
 
 * { box-sizing: border-box; margin: 0; }
 
+html { background: var(--ice); }
+
+/* The rink stays still while the page scrolls over it. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: url("rink.svg") center / cover no-repeat;
+}
+
 body {
-  background: var(--ice);
   color: var(--ink);
   font: 1rem/1.5 "Segoe UI", system-ui, sans-serif;
 }
 
-.top { background: #fff; border-bottom: 4px solid var(--goal-red); }
-
 .top {
+  background: #0d1921;
+  border-bottom: 4px solid var(--goal-red);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -34,16 +51,21 @@ body {
 .top nav { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
 .top nav a { padding: 0.35rem 0; color: var(--muted); text-decoration: none; }
 .top nav a:hover { color: var(--ink); }
-.top nav a[aria-current] { color: var(--ink); box-shadow: 0 2px var(--goal-red); }
+.top nav a[aria-current] { color: var(--lamp); box-shadow: 0 2px var(--lamp); }
 
 .brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   color: var(--ink);
   font: 600 1.35rem/1.3 var(--display);
   text-decoration: none;
 }
 
-a { color: var(--goal-red); }
-:focus-visible { outline: 3px solid var(--goal-red); outline-offset: 2px; }
+.brand img { width: 1.6rem; height: 1.6rem; }
+
+a { color: var(--link); }
+:focus-visible { outline: 3px solid var(--lamp); outline-offset: 2px; }
 
 main { max-width: 60rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
 
@@ -53,9 +75,11 @@ h1 { font: 600 2.25rem/1.1 var(--display); margin-bottom: 1rem; }
 .scoreboard {
   display: grid;
   grid-template-columns: 1fr 1.4fr 1fr;
-  background: var(--board);
+  /* Tiny dots, like the unlit bulbs on an arena scoreboard. */
+  background: radial-gradient(#16232c 1px, transparent 1.4px) 0 0 / 7px 7px var(--board);
   border: 6px solid var(--board-edge);
-  border-radius: 6px;
+  border-radius: 8px;
+  box-shadow: 0 14px 40px #0009;
   text-align: center;
 }
 
@@ -74,24 +98,27 @@ h1 { font: 600 2.25rem/1.1 var(--display); margin-bottom: 1rem; }
   font: 600 3.5rem/1.1 var(--display);
   font-variant-numeric: tabular-nums;
   margin-top: 0.35rem;
+  text-shadow: 0 0 22px #ffc24766;
 }
 
 .main-score .digits { font-size: 6rem; }
 
 /* The course list */
-.lineup { margin-top: 2.5rem; }
+.lineup { margin-top: 1.5rem; }
+.lineup, .edit, .calculator form, main > .rows {
+  padding: 1.25rem 1.4rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.rows li:last-child { border-bottom: 0; padding-bottom: 0.25rem; }
 .lineup > h2 {
   font: 600 1.5rem/1.2 var(--display);
   padding-bottom: 0.5rem;
-  border-bottom: 2px solid var(--ink);
+  border-bottom: 2px solid var(--goal-red);
 }
 
 .empty { padding: 1.25rem 0; color: var(--muted); }
-
-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-th, td { padding: 0.75rem 0.25rem; text-align: right; border-bottom: 1px solid var(--line); }
-th:first-child { text-align: left; }
-thead th { color: var(--muted); font-weight: 400; }
 
 /* The target grade calculator */
 .intro { max-width: 38rem; margin-bottom: 1.5rem; }
@@ -105,9 +132,9 @@ input, select, textarea {
   width: 100%;
   margin-top: 0.3rem;
   padding: 0.6rem 0.7rem;
-  background: #fff;
+  background: var(--field);
   color: var(--ink);
-  border: 1px solid var(--muted);
+  border: 1px solid var(--edge);
   border-radius: 4px;
   font: inherit;
 }
@@ -122,13 +149,13 @@ button {
   font-weight: 600;
   cursor: pointer;
 }
-button:hover { background: #a01c29; }
+button:hover { background: var(--goal-red-hover); }
 
 .errors {
   margin-bottom: 1.25rem;
   padding: 0.75rem 1rem 0.75rem 2rem;
-  background: #fff;
-  border: 1px solid var(--goal-red);
+  background: #35161b;
+  border: 1px solid var(--link);
   border-radius: 4px;
 }
 
@@ -153,8 +180,8 @@ p.errors { padding-left: 1rem; }
 .what { min-width: 0; overflow-wrap: anywhere; }
 .what small { display: block; color: var(--muted); font-size: 0.9rem; }
 .status { font: 600 1.15rem/1.2 var(--display); text-align: right; }
-.is-done { color: #17693c; }
-.is-urgent { color: var(--goal-red); }
+.is-done { color: var(--good); }
+.is-urgent { color: var(--link); }
 
 .add { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; margin-top: 1.25rem; }
 .add label { flex: 1 1 11rem; margin: 0; }
@@ -163,9 +190,9 @@ p.errors { padding-left: 1rem; }
 .edit { max-width: 28rem; }
 .edit button { margin-right: 1rem; }
 .check input { width: 1.2rem; height: 1.2rem; margin: 0 0.4rem 0 0; vertical-align: middle; }
-.remove { margin-top: 3rem; }
-.quiet { background: none; color: var(--goal-red); border: 1px solid var(--goal-red); }
-.quiet:hover { background: #fff; }
+.remove { margin-top: 1.5rem; }
+.quiet { background: var(--field); color: var(--link); border: 1px solid var(--link); }
+.quiet:hover { background: #35161b; }
 
 /* Savings */
 progress {
@@ -180,13 +207,13 @@ progress {
   overflow: hidden;
 }
 progress::-webkit-progress-bar { background: var(--line); }
-progress::-webkit-progress-value { background: #17693c; }
-progress::-moz-progress-bar { background: #17693c; }
+progress::-webkit-progress-value { background: var(--good); }
+progress::-moz-progress-bar { background: var(--good); }
 
 .outlook { margin-top: 1.25rem; max-width: 38rem; }
 .outlook p + p { margin-top: 0.4rem; }
 .rows form { margin: 0; }
-.link { padding: 0; background: none; color: var(--goal-red); font-weight: 400; text-decoration: underline; }
+.link { padding: 0; background: none; color: var(--link); font-weight: 400; text-decoration: underline; }
 .link:hover { background: none; }
 
 /* Home */
@@ -199,20 +226,28 @@ progress::-moz-progress-bar { background: #17693c; }
   font-weight: 600;
   text-decoration: none;
 }
-.button:hover { background: #a01c29; }
+.button:hover { background: var(--goal-red-hover); }
 
 .rows.two li { grid-template-columns: 1fr auto; }
 
 /* The Add page */
-.adder { border-bottom: 1px solid var(--line); }
-.adder:first-of-type { border-top: 2px solid var(--ink); }
+.adder {
+  margin-bottom: 0.6rem;
+  padding: 0 1.4rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.adder[open] { border-color: var(--lamp); }
 .adder summary { padding: 0.8rem 0; cursor: pointer; }
+.adder summary::marker { color: var(--lamp); }
+.adder summary:hover strong { color: var(--lamp); }
 .adder summary strong { font: 600 1.35rem/1.2 var(--display); }
 .adder summary span { margin-left: 0.6rem; color: var(--muted); }
 .adder[open] { padding-bottom: 1.5rem; }
 .adder .add { margin-top: 0.5rem; }
 .adder .add .wide { flex-basis: 100%; max-width: 38rem; }
-.done { margin-bottom: 1.25rem; padding: 0.75rem 1rem; background: #fff; border: 1px solid #17693c; border-radius: 4px; }
+.done { margin-bottom: 1.25rem; padding: 0.75rem 1rem; background: #10291d; border: 1px solid var(--good); border-radius: 4px; }
 
 /* Planner */
 .date { margin: -0.75rem 0 1rem; color: var(--muted); }
@@ -231,6 +266,8 @@ textarea { min-height: 11rem; resize: vertical; }
   .scoreboard { grid-template-columns: 1fr 1fr; }
   .main-score { grid-column: 1 / -1; order: -1; border-width: 0 0 2px; }
   .calculator { grid-template-columns: 1fr; }
+  .lineup, .edit, .calculator form, main > .rows { padding: 1rem; }
+  .adder { padding: 0 1rem; }
   .rows li { gap: 0.75rem; }
   .add label { flex-basis: 100%; }
   .score { padding: 1rem 0.5rem; }

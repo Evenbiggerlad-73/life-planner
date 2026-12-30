@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2000 850" preserveAspectRatio="xMidYMid slice" fill="none">
+  <!-- A real rink's markings, to scale: 200 by 85 feet, 10 units to a foot. -->
+  <defs>
+    <radialGradient id="light" cx="50%" cy="38%" r="65%">
+      <stop offset="0" stop-color="#1b3444"/>
+      <stop offset="1" stop-color="#0a131a"/>
+    </radialGradient>
+    <g id="circle">
+      <circle r="150"/>
+      <circle r="10" fill="currentColor"/>
+      <path d="M-60-8h40v-30M60-8H20v-30M-60 8h40v30M60 8H20v30"/>
+    </g>
+  </defs>
+  <rect width="2000" height="850" fill="url(#light)"/>
+  <rect x="6" y="6" width="1988" height="838" rx="280" stroke="#9cc3d8" stroke-width="5" opacity=".16"/>
+  <g stroke="#e5484d" color="#e5484d" stroke-width="4" opacity=".2">
+    <path d="M1000 6v838" stroke-width="12" stroke-dasharray="34 10"/>
+    <path d="M110 66v718M1890 66v718"/>
+    <use href="#circle" x="310" y="205"/><use href="#circle" x="310" y="645"/>
+    <use href="#circle" x="1690" y="205"/><use href="#circle" x="1690" y="645"/>
+    <g fill="currentColor">
+      <circle cx="800" cy="205" r="10"/><circle cx="800" cy="645" r="10"/>
+      <circle cx="1200" cy="205" r="10"/><circle cx="1200" cy="645" r="10"/>
+    </g>
+  </g>
+  <g stroke="#4d9fe0" color="#4d9fe0" opacity=".17">
+    <path d="M750 6v838M1250 6v838" stroke-width="12"/>
+    <circle cx="1000" cy="425" r="150" stroke-width="4"/>
+    <circle cx="1000" cy="425" r="9" fill="currentColor"/>
+    <path d="M110 365h45a60 60 0 0 1 0 120h-45M1890 365h-45a60 60 0 0 0 0 120h45" stroke-width="4"/>
+  </g>
+</svg>

@@ -33,7 +33,7 @@
     </label>
     <label>Goal
       <select name="where">
-        <option value="split">Split by my percentages</option>
+        <option value="split">Split by percentage</option>
         {% for goal in goals %}<option value="{{ goal.id }}"{% if form.where == goal.id|string %} selected{% endif %}>Only {{ goal.name }}</option>{% endfor %}
       </select>
     </label>
