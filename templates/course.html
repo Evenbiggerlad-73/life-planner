@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% set goal = course.goal %}
+
+{% block title %}{{ course.name }}{% endblock %}
+
+{% block content %}
+<h1>{{ course.name }}</h1>
+{% if error %}<p class="errors" role="alert">{{ error }}</p>{% endif %}
+
+<section class="scoreboard pair" aria-label="Course summary">
+  <div class="score">
+    <h2>Current grade</h2>
+    <p class="digits">{{ "--" if course.grade is none else course.grade ~ "%" }}</p>
+    {% if course.letter %}<p class="verdict">{{ course.letter }}</p>{% endif %}
+  </div>
+  <div class="score">
+    <h2>Marked so far</h2>
+    <p class="digits">{{ course.graded_percent }}%</p>
+  </div>
+</section>
+
+<div class="outlook">
+  {% if course["items"] and course.total != 100 %}
+  <p><strong>The weights add up to {{ course.total }}%, not 100%.</strong> Check them against your course outline.</p>
+  {% endif %}
+  {% if goal %}
+  <p>
+    {% if goal.status == "possible" %}To finish with {{ course.target }}%, you need to average <strong>{{ goal.needed }}%</strong> on the remaining {{ goal.remaining }}% of the course.
+    {% elif goal.status == "locked_in" %}<strong>Your {{ course.target }}% target is locked in</strong>, even with zeros on everything left.
+    {% elif goal.status == "out_of_reach" %}<strong>{{ course.target }}% is out of reach.</strong> The highest you can finish with is {{ goal.highest }}%, unless there are bonus marks.
+    {% elif goal.status == "finished_hit" %}<strong>You hit your {{ course.target }}% target.</strong>
+    {% else %}You finished below your {{ course.target }}% target.{% endif %}
+  </p>
+  {% endif %}
+  {% if not course.scale %}<p>Add this course's letter cutoffs to see your letter grade and count it in your GPA.</p>{% endif %}
+  <p><a href="{{ url_for('courses.edit_course', id=course.id) }}">Edit course, target and cutoffs</a></p>
+</div>
+
+<section class="lineup">
+  <h2>Marks</h2>
+  {% if course["items"] %}
+  <ul class="rows">
+    {% for item in course["items"] %}
+    <li>
+      <div class="what"><strong>{{ item.name }}</strong><small>Worth {{ item.weight }}%</small></div>
+      <span class="status">{{ (item.mark|float|round(1) ~ "%") if item.mark else "Not marked" }}</span>
+      <a href="{{ url_for('courses.edit_item', id=course.id, item_id=item.id) }}" aria-label="Edit {{ item.name }}">Edit</a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty">Nothing here yet. Add everything in the outline that has a weight, even before it's marked.</p>
+  {% endif %}
+
+  <form class="add" method="post" action="{{ url_for('courses.add_item', id=course.id) }}">
+    <label>Name <input name="name" value="{{ form.name }}" maxlength="100" placeholder="Midterm" autocomplete="off" required></label>
+    <label>Weight (%) <input name="weight" value="{{ form.weight }}" inputmode="decimal" autocomplete="off" required></label>
+    <label>Mark (optional) <input name="mark" value="{{ form.mark }}" placeholder="85 or 17/20" autocomplete="off"></label>
+    <button>Add</button>
+  </form>
+</section>
+{% endblock %}

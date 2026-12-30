@@ -23,7 +23,9 @@ class HomePageTests(unittest.TestCase):
             "gpa": 3.5,
             "graded_percent": 40,
             "next_deadline_days": 0,
-            "courses": [{"name": "Sample 101", "graded_percent": 40, "grade": 81.25}],
+            "courses": [
+                {"id": 1, "name": "Sample 101", "graded_percent": 40, "grade": 81.2, "letter": "B"}
+            ],
         }
         with patch.object(tracker, "get_scoreboard", return_value=board):
             page = self.client.get("/").text

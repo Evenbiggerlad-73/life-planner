@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block title %}GPA points{% endblock %}
+
+{% block content %}
+<h1>GPA points</h1>
+<p class="intro">Copy the points for each letter from your school's official grading page. They're used for every course.</p>
+{% if error %}<p class="errors" role="alert">{{ error }}</p>{% endif %}
+
+<form class="edit" method="post">
+  <label>Points
+    <small>One per line: the letter, then its points, like B 3.0.</small>
+    <textarea name="points">{{ points }}</textarea>
+  </label>
+  <button>Save points</button>
+  <a href="{{ url_for('home') }}">Cancel</a>
+</form>
+{% endblock %}

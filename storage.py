@@ -55,6 +55,20 @@ CREATE TABLE IF NOT EXISTS events (
     start TEXT NOT NULL,              -- like 18:30, or empty for no set time
     finish TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS courses (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    credits TEXT NOT NULL,            -- numbers kept as text stay exact
+    target TEXT NOT NULL DEFAULT '',  -- empty if there isn't one
+    cutoffs TEXT NOT NULL DEFAULT ''  -- one "letter percent" per line
+);
+CREATE TABLE IF NOT EXISTS course_items (
+    id INTEGER PRIMARY KEY,
+    course_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    weight TEXT NOT NULL,
+    mark TEXT NOT NULL DEFAULT ''     -- empty until it's marked
+);
 CREATE TABLE IF NOT EXISTS settings (
     name TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -227,3 +241,51 @@ class Storage:
     def save_settings(self, values):
         with self.connect() as db:
             db.executemany("INSERT OR REPLACE INTO settings VALUES (?, ?)", values.items())
+
+    # This term's courses
+    def term_courses(self):
+        return self._all("SELECT * FROM courses ORDER BY id")
+
+    def term_course(self, id):
+        return self._one("SELECT * FROM courses WHERE id = ?", id)
+
+    def add_term_course(self, name, credits, target, cutoffs):
+        with self.connect() as db:
+            return db.execute(
+                "INSERT INTO courses (name, credits, target, cutoffs) VALUES (?, ?, ?, ?)",
+                (name, credits, target, cutoffs),
+            ).lastrowid
+
+    def update_term_course(self, id, name, credits, target, cutoffs):
+        self._change(
+            "UPDATE courses SET name = ?, credits = ?, target = ?, cutoffs = ? WHERE id = ?",
+            name, credits, target, cutoffs, id,
+        )
+
+    def delete_term_course(self, id):
+        with self.connect() as db:  # both are removed, or neither is
+            db.execute("DELETE FROM course_items WHERE course_id = ?", (id,))
+            db.execute("DELETE FROM courses WHERE id = ?", (id,))
+
+    def items(self, course_id):
+        return self._all("SELECT * FROM course_items WHERE course_id = ? ORDER BY id", course_id)
+
+    def item(self, course_id, id):
+        return self._one(
+            "SELECT * FROM course_items WHERE course_id = ? AND id = ?", course_id, id
+        )
+
+    def add_item(self, course_id, name, weight, mark):
+        self._change(
+            "INSERT INTO course_items (course_id, name, weight, mark) VALUES (?, ?, ?, ?)",
+            course_id, name, weight, mark,
+        )
+
+    def update_item(self, course_id, id, name, weight, mark):
+        self._change(
+            "UPDATE course_items SET name = ?, weight = ?, mark = ? WHERE course_id = ? AND id = ?",
+            name, weight, mark, course_id, id,
+        )
+
+    def delete_item(self, course_id, id):
+        self._change("DELETE FROM course_items WHERE course_id = ? AND id = ?", course_id, id)

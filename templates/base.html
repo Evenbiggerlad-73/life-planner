@@ -12,7 +12,7 @@
     <a class="brand" href="{{ url_for('home') }}">Life planner</a>
     <nav aria-label="Main">
       <a href="{{ url_for('today.overview') }}"{% if request.blueprint == 'today' %} aria-current="page"{% endif %}>Today</a>
-      <a href="{{ url_for('home') }}"{% if request.endpoint == 'home' %} aria-current="page"{% endif %}>Scoreboard</a>
+      <a href="{{ url_for('home') }}"{% if request.endpoint == 'home' or request.blueprint == 'courses' %} aria-current="page"{% endif %}>Scoreboard</a>
       <a href="{{ url_for('target') }}"{% if request.endpoint == 'target' %} aria-current="page"{% endif %}>Target grade</a>
       <a href="{{ url_for('transfer.checklist') }}"{% if request.blueprint == 'transfer' %} aria-current="page"{% endif %}>Transfer</a>
       <a href="{{ url_for('savings.overview') }}"{% if request.blueprint == 'savings' %} aria-current="page"{% endif %}>Savings</a>

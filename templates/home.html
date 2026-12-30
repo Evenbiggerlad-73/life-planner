@@ -18,26 +18,29 @@
   </div>
 </section>
 
+{% if board.left_out %}
+<p class="hint">Not in your GPA yet: {% for name, reason in board.left_out %}{{ name }} ({{ reason }}){{ ", " if not loop.last }}{% endfor %}.</p>
+{% endif %}
+
 <section class="lineup">
   <h2>Courses</h2>
   {% if board.courses %}
-  <table>
-    <thead>
-      <tr><th scope="col">Course</th><th scope="col">Marked</th><th scope="col">Grade</th></tr>
-    </thead>
-    <tbody>
-      {% for course in board.courses %}
-      <tr>
-        <th scope="row">{{ course.name }}</th>
-        <td>{{ course.graded_percent }}%</td>
-        <td>{% if course.grade is none %}--{% else %}{{ "%.1f"|format(course.grade) }}%{% endif %}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+  <ul class="rows">
+    {% for course in board.courses %}
+    <li>
+      <div class="what"><strong>{{ course.name }}</strong><small>{{ course.graded_percent }}% marked</small></div>
+      <span class="status">{% if course.grade is none %}--{% else %}{{ course.grade }}%{% if course.letter %} {{ course.letter }}{% endif %}{% endif %}</span>
+      <a href="{{ url_for('courses.course', id=course.id) }}" aria-label="Open {{ course.name }}">Open</a>
+    </li>
+    {% endfor %}
+  </ul>
   {% else %}
-  <p class="empty">No courses yet. We'll build this part once you have your course outlines. Until then, you can try the <a href="{{ url_for('target') }}">target grade calculator</a>.</p>
+  <p class="empty">No courses yet. Add one when you have its course outline.</p>
   {% endif %}
+  <p class="actions">
+    <a href="{{ url_for('courses.new_course') }}">Add a course</a>
+    <a href="{{ url_for('courses.edit_points') }}">GPA points</a>
+  </p>
 </section>
 
 {% if goals %}

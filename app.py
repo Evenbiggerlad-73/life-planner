@@ -9,6 +9,7 @@ from pathlib import Path
 
 from flask import Flask, abort, render_template, request
 
+import courses
 import savings
 import today
 import transfer
@@ -19,6 +20,7 @@ app = Flask(__name__)
 app.register_blueprint(transfer.pages)
 app.register_blueprint(savings.pages)
 app.register_blueprint(today.pages)
+app.register_blueprint(courses.pages)
 
 # TRACKER_DB lets tests use a separate file instead of your real data.
 app.config["STORAGE"] = Storage(
@@ -41,14 +43,11 @@ def get_scoreboard():
     """Return the numbers shown on the home page.
 
     None means "nothing to show yet", which the page displays as dashes.
-    Step 2 will fill in the rest from your saved courses.
     """
     upcoming = transfer.next_deadline(transfer.deadlines_with_countdowns())
     return {
-        "gpa": None,
-        "graded_percent": None,
+        **courses.term_summary(),
         "next_deadline_days": upcoming["days"] if upcoming else None,
-        "courses": [],
     }
 
 

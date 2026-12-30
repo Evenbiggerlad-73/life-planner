@@ -101,7 +101,7 @@ thead th { color: var(--muted); font-weight: 400; }
 form label { display: block; margin-bottom: 1.1rem; font-weight: 600; }
 form small { display: block; color: var(--muted); font-size: 0.9rem; font-weight: 400; }
 
-input, select {
+input, select, textarea {
   width: 100%;
   margin-top: 0.3rem;
   padding: 0.6rem 0.7rem;
@@ -193,6 +193,10 @@ progress::-moz-progress-bar { background: #17693c; }
 .date { margin: -0.75rem 0 1rem; color: var(--muted); }
 .hint { margin-top: 0.75rem; color: var(--muted); }
 .edit input[type="time"], .add input[type="time"] { min-width: 8rem; }
+
+/* Courses */
+.actions { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin-top: 1rem; }
+textarea { min-height: 11rem; resize: vertical; }
 
 /* Phones: GPA goes across the top, the other two sit side by side. */
 @media (max-width: 600px) {

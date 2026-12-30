@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+
+{% block title %}Edit mark{% endblock %}
+
+{% block content %}
+<h1>Edit mark</h1>
+{% if error %}<p class="errors" role="alert">{{ error }}</p>{% endif %}
+
+<form class="edit" method="post">
+  <label>Name <input name="name" value="{{ form.name }}" maxlength="100" autocomplete="off" required></label>
+  <label>Weight (%) <input name="weight" value="{{ form.weight }}" inputmode="decimal" autocomplete="off" required></label>
+  <label>Mark
+    <small>A percent like 85, or points like 17/20. Leave it blank if it isn't marked yet.</small>
+    <input name="mark" value="{{ form.mark }}" autocomplete="off">
+  </label>
+  <button>Save changes</button>
+  <a href="{{ url_for('courses.course', id=id) }}">Cancel</a>
+</form>
+
+<form class="remove" method="post" action="{{ url_for('courses.delete_item', id=id, item_id=item_id) }}"
+      onsubmit="return confirm('Remove this? This cannot be undone.')">
+  <button class="quiet">Remove this</button>
+</form>
+{% endblock %}
